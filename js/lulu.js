@@ -7,6 +7,16 @@ const LP = {
   105: 'M0,0 C16,-32 16,-79 0,-105 C-16,-79 -16,-32 0,0Z'
 };
 const ORDER = [95, 95, 120, 105, 105, 120];
+// Curled, crispy leaf (very dry): the tip folds over like a hook, edges look scorched
+const curlPath = L => { const f = k => Math.round(k * L * 10) / 10;
+  return `M0,0 C${f(.16)},${-f(.3)} ${f(.19)},${-f(.62)} ${f(.08)},${-f(.82)} C${f(.02)},${-f(.95)} ${-f(.15)},${-f(.99)} ${-f(.2)},${-f(.88)} C${-f(.13)},${-f(.86)} ${-f(.07)},${-f(.82)} ${-f(.06)},${-f(.75)} C${-f(.13)},${-f(.56)} ${-f(.12)},${-f(.26)} 0,0Z`; };
+const LPC = { 95: curlPath(95), 120: curlPath(120), 105: curlPath(105) };
+// one leaf: normal or curled (o.curl), with a scorched edge when curled
+function leafEl(i, color, o = {}, extra = '') {
+  const d = o.curl ? LPC[ORDER[i]] : LP[ORDER[i]];
+  const edge = o.curl ? ` stroke="#8C6A35" stroke-width="2.2" stroke-linejoin="round"` : '';
+  return `<path ${extra} d="${d}" fill="${color}"${edge}></path>`;
+}
 const SC = 0.95;
 const pair = (a, b) => [a, b, b, a, a, b];
 const GREEN = pair('#2F7D4F', '#3A8F5C');
@@ -15,6 +25,8 @@ const OLIVE = pair('#879668', '#95A374');
 const PALE = pair('#5E9E70', '#6BAA7C');
 const MIDG = pair('#4E8F62', '#5C9C6E');
 const YEL = pair('#B9AE4E', '#C6BB5C');
+const CRISP = pair('#A8955A', '#B9A766');   // very dry: straw-brown, crispy
+const SIPPY = pair('#6FA07A', '#7DAC86');   // a bit thirsty: slightly pale green
 const BASE = [-64, 64, -40, 42, -14, 18];
 
 export const BG = { day: '#DCEBF2', cozy: '#F6E3CF', sleepy: '#E2DEF0', night: '#2C3550' };
@@ -32,10 +44,23 @@ function tipOf(tx, ty, rot, d = 62) {
   const r = rot * Math.PI / 180; return [110 + tx + d * Math.sin(r), 196 + ty - d * Math.cos(r)];
 }
 function plant(rots, colors, sp, o = {}) {
-  const leaves = rots.map((r, i) => `<path transform="rotate(${r}) scale(${SC})" d="${LP[ORDER[i]]}" fill="${colors[i]}"></path>`);
+  const leaves = rots.map((r, i) => leafEl(i, colors[i], o, `transform="rotate(${r}) scale(${SC})"`));
   const fa = o.flowerSway ? sway(o.flowerSway, 4) : '';
   return `<g transform="translate(110,196)"><g>${sway(o.sw || 0, o.dur || 6)}${leaves.slice(0, 4).join('')}` +
     spathe(sp[0], sp[1], sp[2], { back: o.back, dim: o.dim, anim: fa, stem: o.stem }) + leaves.slice(4).join('') + '</g></g>';
+}
+// very dry: little dry bits fall from the leaves now and then
+function crumbs() {
+  const c = (x, y, d) => `<path d="M${x},${y} l3,-2 l2,3 l-3,2z" fill="#8C6A35" opacity="0"><animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.1;0.8;1" dur="3.2s" begin="${d}s" repeatCount="indefinite"></animate>` +
+    `<animateTransform attributeName="transform" type="translate" values="0,0;-4,46" dur="3.2s" begin="${d}s" repeatCount="indefinite"></animateTransform></path>`;
+  return c(52, 150, 0) + c(168, 146, 1.4) + c(74, 132, 2.3);
+}
+// a bit thirsty: a small water drop in a thought bubble
+function wish() {
+  return `<g transform="translate(172,70)"><animate attributeName="opacity" values="0.55;1;0.55" dur="3s" repeatCount="indefinite"></animate>` +
+    `<circle cx="-14" cy="18" r="3" fill="#FFFFFF" stroke="#C9D6CC"></circle><circle cx="-6" cy="8" r="5" fill="#FFFFFF" stroke="#C9D6CC"></circle>` +
+    `<circle cx="10" cy="-8" r="15" fill="#FFFFFF" stroke="#C9D6CC"></circle>` +
+    `<path d="M10,-18 C6,-11 4,-8 4,-5 a6,6 0 0 0 12,0 C16,-8 14,-11 10,-18Z" fill="#9DC8F7" stroke="#257de0" stroke-width="1"></path></g>`;
 }
 const MOUND = '<ellipse cx="110" cy="200" rx="62" ry="14" fill="#7A5A43"></ellipse>';
 
@@ -111,7 +136,8 @@ export function moodSVG(mood, period = 'day', personality = null, opts = {}) {
   const m = (sw, dur) => motion(personality, sw, dur);
   switch (mood) {
     case 'playful': { const [a, d] = m(3.5, 3); body = plant([-68, 68, -44, 46, -16, 20], GREEN, [12, -102, 16], { sw: a, dur: d }); over = note(146, 96, 0) + note(154, 100, 1.1, true) + note(150, 98, 2.3); break; }
-    case 'thirsty': body = plant([-106, 108, -88, 92, -68, 72], GRAYY, SP.th, { stem: '#9A9A70' }); break;
+    case 'thirsty': { body = plant([-108, 110, -92, 96, -74, 78], CRISP, SP.th, { stem: '#9A8A5A', curl: true, dim: true }); over = crumbs(); break; }
+    case 'sippy': { const [a, d] = m(1.2, 7); body = plant([-80, 80, -58, 60, -36, 40], SIPPY, [16, -94, 26], { sw: a, dur: d }); over = wish(); break; }
     case 'grumpy': { const [a, d] = m(0.8, 5); body = plant([-84, 86, -62, 66, -42, 44], OLIVE, [-28, -78, -55], { sw: a, dur: d, back: true }); over = scribble(48, 76); break; }
     case 'tired': body = plant([-74, 74, -50, 52, -28, 30], PALE, [20, -90, 30], { flowerSway: m(5, 4)[0] }); break;
     case 'recovering': { const [a, d] = m(1, 6); body = plant([-88, 90, -66, 70, -44, 48], MIDG, SP.re, { sw: a, dur: d }); over = drops(tipOf(...SP.re, 10)) + DREAM; break; }
@@ -164,7 +190,7 @@ export function hatchSVG(personality) {
 // ---------- one-shot reactions to care (accept: hop + hearts; refuse: shrink, tuck flower, shake no, reopen slowly)
 const POSE = {
   content: [BASE, GREEN, [8, -102, 10]], playful: [[-68, 68, -44, 46, -16, 20], GREEN, [12, -102, 16]],
-  thirsty: [[-106, 108, -88, 92, -68, 72], GRAYY, SP.th, { stem: '#9A9A70' }], grumpy: [[-84, 86, -62, 66, -42, 44], OLIVE, [-28, -78, -55], { back: true }],
+  thirsty: [[-108, 110, -92, 96, -74, 78], CRISP, SP.th, { stem: '#9A8A5A', curl: true, dim: true }], sippy: [[-80, 80, -58, 60, -36, 40], SIPPY, [16, -94, 26]], grumpy: [[-84, 86, -62, 66, -42, 44], OLIVE, [-28, -78, -55], { back: true }],
   tired: [[-74, 74, -50, 52, -28, 30], PALE, [20, -90, 30]], recovering: [[-88, 90, -66, 70, -44, 48], MIDG, SP.re],
   soggy: [[-102, 104, -84, 88, -68, 72], YEL, SP.so], cozy: [[-42, 42, -26, 28, -8, 10], GREEN, [4, -100, 4]],
   sleepy: [[-34, 34, -20, 22, -6, 8], PALE, SP.sl, { dim: true }], asleep: [[-20, 20, -12, 14, -4, 6], PALE, [10, -78, 40], { dim: true }]
@@ -196,7 +222,7 @@ function angerMark(x, y) {
 function refusePlant(rots, colors, sp, o = {}) {
   // leaves huddle tightly together (no gaps), the flower tucks inside, the whole plant shakes "no", then reopens slowly
   const L = rots.map((r, i) => { const rc = Math.round(r * 0.04 * 10) / 10;
-    return `<g transform="rotate(${r})"><animateTransform attributeName="transform" type="rotate" values="${r};${r};${rc};${rc};${r};${r}" keyTimes="${KT}" dur="${RD}s" fill="freeze" ${KS}></animateTransform><path transform="scale(${SC})" d="${LP[ORDER[i]]}" fill="${colors[i]}"></path></g>`; });
+    return `<g transform="rotate(${r})"><animateTransform attributeName="transform" type="rotate" values="${r};${r};${rc};${rc};${r};${r}" keyTimes="${KT}" dur="${RD}s" fill="freeze" ${KS}></animateTransform>${leafEl(i, colors[i], o, `transform="scale(${SC})"`)}</g>`; });
   const tuck = `<g><animateTransform attributeName="transform" type="scale" values="1;1;0.3;0.3;1;1" keyTimes="${KT}" dur="${RD}s" fill="freeze" ${KS}></animateTransform><animate attributeName="opacity" values="1;1;0;0;1;1" keyTimes="${KT}" dur="${RD}s" fill="freeze"></animate>${body(sp, o)}</g>`;
   const shrink = `<animateTransform attributeName="transform" type="scale" values="1 1;1 1;1.55 0.86;1.55 0.86;1 1;1 1" keyTimes="${KT}" dur="${RD}s" fill="freeze" ${KS}></animateTransform>`;
   const shake = `<animateTransform attributeName="transform" type="rotate" values="0;0;0;-10;9;-8;6;-4;0;0" keyTimes="0;0.12;0.15;0.2;0.25;0.3;0.35;0.4;0.45;1" dur="${RD}s" fill="freeze"></animateTransform>`;
@@ -208,12 +234,12 @@ function heart(x, y, delay, s = 1) {
     `<animate attributeName="opacity" values="0;0;1;1;0" keyTimes="0;0.1;0.25;0.7;1" dur="${RD - 1}s" begin="${delay}s" fill="freeze"></animate></g>`;
 }
 function acceptPlant(rots, colors, sp, o = {}) {
-  const leaves = rots.map((r, i) => `<path transform="rotate(${r}) scale(${SC})" d="${LP[ORDER[i]]}" fill="${colors[i]}"></path>`);
+  const leaves = rots.map((r, i) => leafEl(i, colors[i], o, `transform="rotate(${r}) scale(${SC})"`));
   const hop = `<animateTransform attributeName="transform" type="scale" values="1 1;1.03 0.94;0.98 1.06;1 1;1 1" keyTimes="0;0.06;0.14;0.22;1" dur="${RD}s" fill="freeze"></animateTransform>`;
   return `<g transform="translate(110,196)"><g>${hop}${leaves.slice(0, 4).join('')}${body(sp, o)}${leaves.slice(4).join('')}</g></g>`;
 }
 function staticPlant(rots, colors, sp, o = {}) {
-  const leaves = rots.map((r, i) => `<path transform="rotate(${r}) scale(${SC})" d="${LP[ORDER[i]]}" fill="${colors[i]}"></path>`);
+  const leaves = rots.map((r, i) => leafEl(i, colors[i], o, `transform="rotate(${r}) scale(${SC})"`));
   return `<g transform="translate(110,196)">${leaves.slice(0, 4).join('')}${body(sp, o)}${leaves.slice(4).join('')}</g>`;
 }
 // too dark: a light bulb blinks above her, demanding light

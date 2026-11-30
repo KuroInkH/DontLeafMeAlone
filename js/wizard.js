@@ -2,10 +2,21 @@ import { init, mode } from './store.js';
 import { moodSVG } from './lulu.js';
 import { decide, setSoil, defaultPersonality, personalityFromCalibration, ARCHETYPES, moistureNow } from './engine.js';
 import { NUDGES, MOODNAME } from './text.js';
+import { wizardTopic, subscribeLink, tellWizard } from './notify.js';
 
 const $ = document.getElementById('wz');
 let S, people = [], events = [], photos = [], newCodeDraft = '';
-const askPhoto = new Set();
+const askPhoto = new Set(), customDraft = {};
+let flash = {};   // code -> short confirmation shown on the card
+// Desktop notifications while this panel is open (in addition to ntfy on the phone)
+const seenEv = new Set(); let evBooted = false;
+const NOTIFY_TYPES = new Set(['care', 'placement', 'hatch', 'final_done', 'consent', 'signal_seen']);
+function desktopNotify(e) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try { new Notification(`${e.code}: ${describe(e)}`, { tag: e.id }); } catch { /* some browsers only allow this from a service worker */ }
+}
+// Signals the wizard can send: shown inside the participant's app, and copied for WhatsApp
+const SIGNALS = [['water', '💧 Water'], ['sippy', '💧 Soon water'], ['dry', '🚱 Too wet'], ['shade', '☀️ Too bright'], ['light', '🌑 Too dark'], ['mist', '🌫️ Mist'], ['photo', '📷 Photo'], ['retake', '🔁 Retake photo']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const now = () => new Date();
 const ago = iso => { if (!iso) return '—'; const m = Math.round((now() - new Date(iso)) / 60000); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
@@ -16,7 +27,11 @@ const linkFor = code => `${base}index.html#${encodeURIComponent(code)}`;
 (async function boot() {
   S = await init();
   S.watchParticipants(p => { people = p.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })); render(); });
-  S.watchEvents(e => { events = e; render(); });
+  S.watchEvents(e => {
+    events = e;
+    if (evBooted) e.filter(x => !seenEv.has(x.id) && NOTIFY_TYPES.has(x.type)).forEach(desktopNotify);
+    e.forEach(x => seenEv.add(x.id)); evBooted = true; render();
+  });
   S.watchPhotos(ph => { photos = ph; render(); });
   setInterval(render, 60000);
 })();
@@ -32,7 +47,10 @@ function stage(p) {
   return 'Link not opened yet';
 }
 
+let renderLater = false;
 function render() {
+  const ae = document.activeElement;
+  if (ae && ae.tagName === 'INPUT' && $.contains(ae)) { if (!renderLater) { renderLater = true; ae.addEventListener('blur', () => { renderLater = false; setTimeout(render, 150); }, { once: true }); } return; }
   const typed = document.getElementById('newCode'); if (typed) newCodeDraft = typed.value;
   const today = now().toDateString();
   const care = events.filter(e => e.type === 'care');
@@ -50,15 +68,21 @@ function render() {
     <div class="tile">Photos waiting<b>${waiting.length}</b></div>
     <div class="tile ${alerts ? 'alert' : ''}">Alerts<b>${alerts}</b></div>
   </div>
+  <details class="panel"><summary><b>My notifications</b> <span class="muted small">(ntfy on your phone + this panel)</span></summary>
+    <ol class="small" style="padding-left:18px;display:flex;flex-direction:column;gap:6px;margin:8px 0 0">
+      <li>Install <b>ntfy</b> on your phone (App Store / Google Play).</li>
+      <li>Tap <b>+</b> and subscribe to <code style="user-select:all">${esc(wizardTopic)}</code> (server: ntfy.sh). Keep this topic private.</li>
+      <li>Press <b>Send test</b>. Every care action, photo, consent, name and questionnaire will reach your phone.</li></ol>
+    <div class="row"><button class="mini soft" id="wzTest">Send test</button><button class="mini ghost" data-copy="${esc(wizardTopic)}">Copy topic</button>
+    <button class="mini ghost" id="deskOn">${'Notification' in window && Notification.permission === 'granted' ? 'Desktop notifications on ✓' : 'Turn on desktop notifications'}</button></div></details>
   <div class="panel"><b>Add participant</b>
     <div class="row" style="align-items:center"><input type="text" id="newCode" placeholder="Code, e.g. P1" style="max-width:160px" value="${esc(newCodeDraft)}">
     <button class="btn primary" id="addP">Create</button></div>
-    <p class="muted small">The personality is not chosen by you: it comes from the plant's placement photo (light → fast/slow drinker, leaf surface → expressive/reserved). Send each person the link on their card; make a QR from it with any QR generator.</p></div>
+    <p class="muted small">The personality is not chosen by you: it comes from the plant's placement photo (light → fast/slow drinker, leaf surface → expressive/reserved). Send each person the link on their card.</p></div>
   <div class="cols"><div class="cards">${cards.map(c => c.html).join('') || '<p class="muted">No participants yet.</p>'}</div>
   <div class="side">
     <div class="panel"><b>New photos (${waiting.length})</b><div class="photos">${waiting.slice(0, 8).map(ph => `<figure><img src="${ph.dataUrl || ''}" alt="Photo from ${esc(ph.code)}"><figcaption><b>${esc(ph.code)}</b> · ${hhmm(ph.at)} · brightness ${Math.round((ph.brightness ?? 0) * 100)}%</figcaption><button class="mini ghost" data-reviewed="${ph.id}">Reviewed</button></figure>`).join('') || '<p class="muted small">Nothing to review.</p>'}</div></div>
     <div class="panel"><b>Latest events</b><div class="log">${events.filter(e => e.type !== 'open').slice(0, 40).map(e => `<span>${hhmm(e.at)} · <b>${esc(e.code)}</b> ${esc(describe(e))}</span>`).join('') || '—'}</div></div>
-    <div class="pending"><b>PENDING (v2)</b>: soil/light/mist/photo gauges with a pointer, and the care + app-activity timeline.</div>
   </div></div>`;
   bind();
 }
@@ -67,6 +91,11 @@ function describe(e) {
   if (e.type === 'care') return `${e.action} → "${e.response}" (mood ${e.mood}${e.overwater ? ', OVERWATER' : ''})`;
   if (e.type === 'tap') return `tapped the pet (${e.mood})`;
   if (e.type === 'nudge_sent') return `nudge sent: ${e.need}`;
+  if (e.type === 'signal_sent') return `you sent "${e.signal}": ${e.text}`;
+  if (e.type === 'signal_seen') return `read your message (${e.signal})`;
+  if (e.type === 'consent') return `consent ✓ · photos in paper: ${e.photos ? 'yes' : 'no'} · WhatsApp: ${e.notif ? 'yes' : 'no'}`;
+  if (e.type === 'placement') return `placement photo (brightness ${Math.round((e.brightness ?? 0) * 100)}%)`;
+  if (e.type === 'hatch') return `sprouted (${e.personality})`;
   return e.type.replace(/_/g, ' ');
 }
 
@@ -79,27 +108,32 @@ function card(p) {
   const alerts = [];
   if (over) alerts.push(`Watered with wet soil ×${over}`);
   const m = moistureNow(D.state, now());
-  if (D.soil === 'dry') alerts.push('Soil estimated dry: a water nudge is suggested');
+  if (D.soil === 'dry') alerts.push('Soil estimated dry: send "Water"');
+  if (D.soil === 'low') alerts.push('Soil getting dry: "Soon water" suggested');
   if (D.period === 'day' && D.light < 0.3) alerts.push('Low light: ask to move (before 15:00)');
   if (p.hatched && p.lastSeen && now() - new Date(p.lastSeen) > 12 * 3600e3) alerts.push('Not seen for 12 h+');
   const s = p.state || {}, soilCat = D.soil, leaves = s.leaves || 'up', lightCat = (s.light ?? 0.5) < 0.3 ? 'low' : (s.light ?? 0.5) > 0.8 ? 'high' : 'ok';
   const need = D.needs[0] || (D.mood === 'soggy' ? 'dry' : null);
-  const nudge = need ? (NUDGES[p.lang || 'en'][need] || {})[pers.id] : null;
+  const suggest = D.soil === 'low' ? 'sippy' : need;
   const btn = (grp, v, label, on) => `<button data-code="${esc(p.code)}" data-${grp}="${v}" aria-pressed="${on}">${label}</button>`;
   const html = `<div class="pcard">
     <div class="hd"><b>${esc(p.code)} · ${esc(p.petName || '—')}</b><span class="muted small">${(p.lang || '?').toUpperCase()}</span></div>
     <div style="display:flex;gap:10px;align-items:center"><div class="thumb">${moodSVG(D.mood, D.period === 'asleep' ? 'night' : D.period, pers, { noDecor: true })}</div>
     <div class="small"><b>${MOODNAME.en[D.mood]}</b> · ${D.period}<br>${esc(stage(p))}<br><span class="muted">last seen ${ago(p.lastSeen)}</span><br><span class="muted">last activity: ${lastAct ? esc(describe(lastAct)) + ' · ' + ago(lastAct.at) : '—'}</span></div></div>
     <div class="seg"><span>Persona</span><span style="width:auto;font-weight:600">${predicted ? `${pers.name} · eager ${pers.eager} · expressive ${pers.expressive}${p.personality ? '' : ' (preview)'}` : 'from the placement photo'}</span></div>
-    <div class="seg"><span>Soil</span>${btn('soil', 'dry', 'Dry', soilCat === 'dry')}${btn('soil', 'ok', 'OK', soilCat === 'ok')}${btn('soil', 'wet', 'Soaked', (p.state || {}).soil === 'wet')}<span class="muted" style="width:auto;font-weight:600">est. ${Math.round(m * 100)}%</span></div>
+    <div class="seg"><span>Soil</span>${btn('soil', 'dry', 'Dry', soilCat === 'dry')}${btn('soil', 'low', 'A bit dry', soilCat === 'low')}${btn('soil', 'ok', 'OK', soilCat === 'ok')}${btn('soil', 'wet', 'Soaked', (p.state || {}).soil === 'wet')}<span class="muted" style="width:auto;font-weight:600">est. ${Math.round(m * 100)}%</span></div>
     <div class="seg"><span>Leaves</span>${btn('leaves', 'down', 'Down', leaves === 'down')}${btn('leaves', 'up', 'Up', leaves === 'up')}</div>
     <div class="seg"><span>Light</span>${btn('light', '0.2', 'Low', lightCat === 'low')}${btn('light', '0.55', 'OK', lightCat === 'ok')}${btn('light', '0.9', 'Bright', lightCat === 'high')}</div>
     <p class="small muted">Water ${cnt('water')} · Mist ${cnt('mist')} · Wipe ${cnt('wipe')} · Photos ${cnt('light')} · Opens ${opens} · Taps ${taps}</p>
     ${alerts.map(a => `<p class="warn" style="margin:0;padding:6px 10px">${esc(a)}</p>`).join('')}
-    ${nudge ? `<div class="nudge"><span><b>Suggested nudge (${need})</b>: "${esc(nudge)}"</span><div class="row"><button class="mini soft" data-copy="${esc(nudge)}">Copy text</button><button class="mini ghost" data-nudge="${esc(p.code)}" data-need="${need}">Mark as sent</button></div></div>` : ''}
-    ${askPhoto.has(p.code) ? (() => { const txt = NUDGES[p.lang || 'en'].photo[pers.id]; return `<div class="nudge"><span><b>Photo request</b>: "${esc(txt)}"</span><div class="row"><button class="mini soft" data-copy="${esc(txt)}">Copy text</button><button class="mini ghost" data-nudge="${esc(p.code)}" data-need="photo">Mark as sent</button></div></div>`; })() : ''}
+    ${(() => { const c = typeof p.consent === 'object' ? p.consent : null; return `<p class="small muted" style="margin:0">Consent ${p.consent ? '✓' : '—'}${c ? ` · photos in paper: <b>${c.photos ? 'yes' : 'no'}</b> · WhatsApp: <b>${c.notif ? 'yes' : 'no'}</b>` : ''}</p>`; })()}
+    <div class="sig"><b class="small">Send a message from the plant</b>
+      <div class="row">${SIGNALS.map(([k, l]) => `<button class="mini ${k === suggest ? 'dark' : 'ghost'}" data-signal="${k}" data-code="${esc(p.code)}" title="${esc((NUDGES[p.lang || 'en'][k] || {})[pers.id] || '')}">${l}</button>`).join('')}</div>
+      <div class="row" style="align-items:center"><input type="text" placeholder="Custom message…" data-custom="${esc(p.code)}" value="${esc(customDraft[p.code] || '')}" style="flex:1;min-width:140px;min-height:34px"><button class="mini soft" data-signal="custom" data-code="${esc(p.code)}">Send</button></div>
+      ${p.signal ? `<span class="small muted">Last: "${esc(p.signal.text)}" · ${ago(p.signal.at)} · ${p.signalSeen === p.signal.id ? 'read ✓' : 'not read yet'}</span>` : ''}
+      ${flash[p.code] ? `<span class="small" style="color:var(--accent-ink);font-weight:700">${esc(flash[p.code])}</span>` : ''}</div>
     <div class="row" style="justify-content:space-between;align-items:center"><span class="small muted">Pre ${p.pre ? '✓' : '—'} · Final ${p.post ? '✓' : p.finalRequested ? 'sent' : '—'}</span>
-    <div class="row"><button class="mini ghost" data-askphoto="${esc(p.code)}">${askPhoto.has(p.code) ? 'Hide photo request' : 'Ask for a photo'}</button><button class="mini ghost" data-final="${esc(p.code)}">${p.finalRequested ? 'Final sent' : 'Send final'}</button><button class="mini ghost" data-copy="${esc(linkFor(p.code))}">Copy link</button></div></div>
+    <div class="row"><button class="mini ghost" data-final="${esc(p.code)}">${p.finalRequested ? 'Final sent' : 'Send final'}</button><button class="mini ghost" data-copy="${esc(linkFor(p.code))}">Copy link</button><button class="mini ghost" data-del="${esc(p.code)}">Reset</button></div></div>
     <a class="link" href="${esc(linkFor(p.code))}" target="_blank" rel="noopener">${esc(linkFor(p.code))}</a>
   </div>`;
   return { html, alerts: alerts.length };
@@ -112,6 +146,30 @@ function bind() {
   $.querySelectorAll('[data-light]').forEach(b => b.onclick = () => upd(b.dataset.code, { light: +b.dataset.light, lightAt: now().toISOString() }));
   $.querySelectorAll('[data-final]').forEach(b => b.onclick = () => { S.saveParticipant(b.dataset.final, { finalRequested: now().toISOString() }); S.addEvent(b.dataset.final, 'final_requested'); });
   $.querySelectorAll('[data-nudge]').forEach(b => b.onclick = () => { S.addEvent(b.dataset.nudge, 'nudge_sent', { need: b.dataset.need }); if (b.dataset.need === 'photo') { askPhoto.delete(b.dataset.nudge); } });
+  $.querySelectorAll('[data-custom]').forEach(i => i.oninput = () => { customDraft[i.dataset.custom] = i.value; });
+  $.querySelectorAll('[data-signal]').forEach(b => b.onclick = async () => {
+    const p = people.find(x => x.code === b.dataset.code), type = b.dataset.signal;
+    const pers = p.personality || (p.calib ? personalityFromCalibration(p.calib, p.code) : defaultPersonality(p.code));
+    const text = type === 'custom' ? (customDraft[p.code] || '').trim() : (NUDGES[p.lang || 'en'][type] || {})[pers.id];
+    if (!text) return;
+    const sig = { id: Date.now().toString(36), type, text, at: now().toISOString() };
+    await S.saveParticipant(p.code, { signal: sig });
+    S.addEvent(p.code, 'signal_sent', { signal: type, text });
+    const wa = `${p.petName || 'Lulu'} 🌱: ${text}`;
+    let copied = false; try { await navigator.clipboard.writeText(wa); copied = true; } catch { /* clipboard blocked */ }
+    if (type === 'custom') customDraft[p.code] = '';
+    flash[p.code] = copied ? 'Shown in the app ✓ · text copied, paste it in WhatsApp' : 'Shown in the app ✓ · copy for WhatsApp: ' + wa;
+    setTimeout(() => { delete flash[p.code]; render(); }, 8000); render();
+  });
+  // Reset = delete this participant so the link starts from zero (two clicks, no browser dialog). Their old events stay in the log.
+  $.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = 'Click again to reset'; setTimeout(() => { delete b.dataset.armed; b.textContent = 'Reset'; }, 4000); return; }
+    await S.deleteParticipant(b.dataset.del); S.addEvent(b.dataset.del, 'reset');
+  });
+  const wt = document.getElementById('wzTest');
+  if (wt) wt.onclick = async () => { const ok = await tellWizard('Test from the wizard panel ✓', location.href); wt.textContent = ok ? 'Sent ✓ check your phone' : 'Failed (network?)'; };
+  const dk = document.getElementById('deskOn');
+  if (dk) dk.onclick = async () => { if (!('Notification' in window)) { dk.textContent = 'Not supported here'; return; } const r = await Notification.requestPermission(); dk.textContent = r === 'granted' ? 'Desktop notifications on ✓' : 'Blocked by the browser'; };
   $.querySelectorAll('[data-askphoto]').forEach(b => b.onclick = () => { const c = b.dataset.askphoto; askPhoto.has(c) ? askPhoto.delete(c) : askPhoto.add(c); render(); });
   $.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied ✓'; } catch { prompt('Copy:', b.dataset.copy); } });
   $.querySelectorAll('[data-reviewed]').forEach(b => b.onclick = () => S.setPhoto(b.dataset.reviewed, { reviewed: true, reviewedAt: now().toISOString() }));
@@ -133,8 +191,16 @@ function toCSV(rows) {
   return [cols.join(','), ...rows.map(r => cols.map(c => cell(r[c])).join(','))].join('\n');
 }
 function download(name, text) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click(); }
+// Test data is left out of the export: codes that start with TEST, and anything a participant did before their last Reset.
+const isTest = code => /^TEST/i.test(String(code || ''));
+function cleanData(d) {
+  const lastReset = {};
+  d.events.filter(e => e.type === 'reset').forEach(e => { if (!lastReset[e.code] || e.at > lastReset[e.code]) lastReset[e.code] = e.at; });
+  const keep = r => !isTest(r.code) && !(lastReset[r.code] && String(r.at) <= lastReset[r.code]);
+  return { participants: d.participants.filter(p => !isTest(p.code)), events: d.events.filter(keep), photos: d.photos.filter(keep) };
+}
 async function exportCSV() {
-  const d = await S.allData();
+  const d = cleanData(await S.allData());
   const flat = d.participants.map(p => {
     const r = { code: p.code, lang: p.lang, petName: p.petName, personality: p.personality?.id, eager: p.personality?.eager, expressive: p.personality?.expressive, createdAt: p.createdAt, consent: p.consent, hatchedAt: p.hatchedAt, finalRequested: p.finalRequested, schedule: p.schedule };
     Object.entries(p.pre || {}).forEach(([k, v]) => r['pre_' + k] = v);

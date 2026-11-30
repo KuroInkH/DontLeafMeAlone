@@ -6,7 +6,14 @@ export const UI = {
     chooseLang: 'Choose your language', continue: 'Continue', back: 'Back', save: 'Save', send: 'Send', cancel: 'Cancel', done: 'Done',
     consentTitle: 'Before we start',
     consentBody: 'This is a short study for an HCI class at Simon Fraser University. For about two days you will live with a peace lily and its virtual pet on your phone. The app records what you do in it (care reports, taps, photos of the plant) with the time. Photos should show only the plant. You can stop at any moment, and your answers are anonymous (you only have a participant code). Peace lilies are toxic if chewed: keep it away from pets and small children.',
-    consentCheck: 'I agree to take part',
+    consentCheck: 'I agree to take part in this study (required)',
+    consentPhotos: 'I agree that photos of my plant may appear in the final paper (optional)',
+    consentNotif: 'I agree that the researcher may send me messages from my plant on WhatsApp (optional)',
+    notifTitle: 'Notifications from your plant', notifHint: 'Your plant sends notifications through ntfy, a free app with no account. It only receives messages; it never sees your data.',
+    notifSteps: ['Install the ntfy app (App Store or Google Play).', 'In ntfy, tap + and subscribe to this topic:', 'Tap "Send a test" and check that it arrives. On iPhone, allow notifications when ntfy asks.'],
+    notifOpen: 'Open in ntfy', notifCopy: 'Copy topic', notifCopied: 'Copied ✓', notifTest: 'Send a test', notifTestSent: 'Test sent. Did it arrive?', notifTestMsg: 'Hi! This is how I will talk to you 🌱',
+    notifDone: 'It arrived', notifSkip: 'Skip for now', notifLater: 'You can set this up later in Profile.', notifSetup: 'Set up notifications',
+    signalTitle: 'A message from {name}', signalOk: 'OK',
     preTitle: 'About you', preHint: 'Takes about 2 minutes.',
     age: 'Age', gender: 'Gender', genderOpts: ['Woman', 'Man', 'Non-binary', 'Other', 'Prefer not to say'], living: 'Who do you live with?', livingOpts: ['Alone', 'Roommates', 'Family', 'Partner'],
     pets: 'Do you have a pet?', yes: 'Yes', no: 'No',
@@ -26,7 +33,7 @@ export const UI = {
     namePh: 'Name', nameBtn: 'Meet your plant',
     tabHome: 'Home', tabProfile: 'Profile',
     evidence: 'Soil: {soil} · Light: {light} · Leaves: {leaves} · Last photo: {photo}',
-    soil: { dry: 'dry', ok: 'OK', wet: 'wet' }, lightW: { low: 'low', mid: 'OK', high: 'bright' }, leavesW: { up: 'up', down: 'down' },
+    soil: { dry: 'dry', low: 'a bit dry', ok: 'OK', wet: 'wet' }, lightW: { low: 'low', mid: 'OK', high: 'bright' }, leavesW: { up: 'up', down: 'down' },
     never: 'never', ago: '{t} ago', min: 'min', h: 'h', d: 'd',
     tapHint: 'Tap {name} to talk',
     careTitle: 'Tell {name} what you did',
@@ -53,7 +60,14 @@ export const UI = {
     chooseLang: 'Elige tu idioma', continue: 'Continuar', back: 'Atrás', save: 'Guardar', send: 'Enviar', cancel: 'Cancelar', done: 'Listo',
     consentTitle: 'Antes de empezar',
     consentBody: 'Este es un estudio corto para una clase de HCI en Simon Fraser University. Durante unos dos días vas a convivir con una peace lily y su mascota virtual en tu celular. La app registra lo que haces en ella (avisos de cuidado, toques y fotos de la planta) con la hora. Las fotos deben mostrar solo la planta. Puedes dejar el estudio cuando quieras, y tus respuestas son anónimas (solo tienes un código de participante). La peace lily es tóxica si se muerde: mantenla lejos de mascotas y niños pequeños.',
-    consentCheck: 'Acepto participar',
+    consentCheck: 'Acepto participar en este estudio (obligatorio)',
+    consentPhotos: 'Acepto que las fotos de mi planta aparezcan en el paper final (opcional)',
+    consentNotif: 'Acepto que la investigadora me mande mensajes de mi planta por WhatsApp (opcional)',
+    notifTitle: 'Notificaciones de tu planta', notifHint: 'Tu planta te manda notificaciones a través de ntfy, una app gratis y sin cuenta. Solo recibe mensajes; nunca ve tus datos.',
+    notifSteps: ['Instala la app ntfy (App Store o Google Play).', 'En ntfy, toca + y suscríbete a este tema:', 'Toca "Enviar prueba" y revisa que llegue. En iPhone, permite las notificaciones cuando ntfy te lo pida.'],
+    notifOpen: 'Abrir en ntfy', notifCopy: 'Copiar tema', notifCopied: 'Copiado ✓', notifTest: 'Enviar prueba', notifTestSent: 'Prueba enviada. ¿Te llegó?', notifTestMsg: '¡Hola! Así te voy a hablar 🌱',
+    notifDone: 'Sí llegó', notifSkip: 'Ahora no', notifLater: 'Puedes configurarlo después en Perfil.', notifSetup: 'Configurar notificaciones',
+    signalTitle: 'Un mensaje de {name}', signalOk: 'OK',
     preTitle: 'Sobre ti', preHint: 'Toma unos 2 minutos.',
     age: 'Edad', gender: 'Género', genderOpts: ['Mujer', 'Hombre', 'No binario', 'Otro', 'Prefiero no decir'], living: '¿Con quién vives?', livingOpts: ['Solo/a', 'Con roomies', 'Con familia', 'Con pareja'],
     pets: '¿Tienes mascota?', yes: 'Sí', no: 'No',
@@ -73,7 +87,7 @@ export const UI = {
     namePh: 'Nombre', nameBtn: 'Conoce a tu planta',
     tabHome: 'Inicio', tabProfile: 'Perfil',
     evidence: 'Tierra: {soil} · Luz: {light} · Hojas: {leaves} · Última foto: {photo}',
-    soil: { dry: 'seca', ok: 'bien', wet: 'mojada' }, lightW: { low: 'poca', mid: 'bien', high: 'mucha' }, leavesW: { up: 'arriba', down: 'caídas' },
+    soil: { dry: 'seca', low: 'algo seca', ok: 'bien', wet: 'mojada' }, lightW: { low: 'poca', mid: 'bien', high: 'mucha' }, leavesW: { up: 'arriba', down: 'caídas' },
     never: 'nunca', ago: 'hace {t}', min: 'min', h: 'h', d: 'd',
     tapHint: 'Toca a {name} para hablar',
     careTitle: 'Cuéntale a {name} qué hiciste',
@@ -99,12 +113,12 @@ export const UI = {
 };
 
 export const ACTIVITY = {
-  en: { content: 'Swaying gently', playful: 'Humming a little tune', thirsty: 'Waiting for water', grumpy: 'Sulking, back turned', tired: 'Looking for the light', recovering: 'Recovering · dreaming of standing tall', soggy: 'Too much water · needs to dry out', cozy: 'Cozy after sunset', sleepy: 'Getting sleepy', asleep: 'Asleep' },
-  es: { content: 'Meciéndose tranquila', playful: 'Tarareando una cancioncita', thirsty: 'Esperando agua', grumpy: 'Enfurruñada, de espaldas', tired: 'Buscando la luz', recovering: 'Recuperándose · sueña con estar erguida', soggy: 'Demasiada agua · necesita secarse', cozy: 'Calientita después del atardecer', sleepy: 'Le está dando sueño', asleep: 'Dormida' }
+  en: { content: 'Swaying gently', playful: 'Humming a little tune', thirsty: 'Parched · leaves curling', sippy: 'Leaves a bit tired · would like a drink', grumpy: 'Sulking, back turned', tired: 'Looking for the light', recovering: 'Recovering · dreaming of standing tall', soggy: 'Too much water · needs to dry out', cozy: 'Cozy after sunset', sleepy: 'Getting sleepy', asleep: 'Asleep' },
+  es: { content: 'Meciéndose tranquila', playful: 'Tarareando una cancioncita', thirsty: 'Reseca · se le enroscan las hojas', sippy: 'Hojas algo cansadas · se le antoja agua', grumpy: 'Enfurruñada, de espaldas', tired: 'Buscando la luz', recovering: 'Recuperándose · sueña con estar erguida', soggy: 'Demasiada agua · necesita secarse', cozy: 'Calientita después del atardecer', sleepy: 'Le está dando sueño', asleep: 'Dormida' }
 };
 export const MOODNAME = {
-  en: { content: 'Content', playful: 'Playful', thirsty: 'Thirsty', grumpy: 'Grumpy', tired: 'Tired', recovering: 'Recovering', soggy: 'Soggy', cozy: 'Cozy', sleepy: 'Sleepy', asleep: 'Asleep' },
-  es: { content: 'Contenta', playful: 'Juguetona', thirsty: 'Con sed', grumpy: 'Gruñona', tired: 'Cansada', recovering: 'Recuperándose', soggy: 'Empapada', cozy: 'Calientita', sleepy: 'Con sueño', asleep: 'Dormida' }
+  en: { content: 'Content', playful: 'Playful', thirsty: 'Parched', sippy: 'A bit thirsty', grumpy: 'Grumpy', tired: 'Tired', recovering: 'Recovering', soggy: 'Soggy', cozy: 'Cozy', sleepy: 'Sleepy', asleep: 'Asleep' },
+  es: { content: 'Contenta', playful: 'Juguetona', thirsty: 'Reseca', sippy: 'Con un poco de sed', grumpy: 'Gruñona', tired: 'Cansada', recovering: 'Recuperándose', soggy: 'Empapada', cozy: 'Calientita', sleepy: 'Con sueño', asleep: 'Dormida' }
 };
 export const ARCH_DESC = {
   en: { drama: 'Fast drinker · Expressive. Like many peace lilies, she shows it when she\'s thirsty.', steady: 'Fast drinker · Reserved. Likes things on time, without fuss.', dreamer: 'Slow drinker · Expressive. Unhurried, sensitive, often lost in thought.', stoic: 'Slow drinker · Reserved. Saves her water and keeps it to herself.' },
@@ -155,6 +169,10 @@ export const LINES = {
     ],
     "asleep": [
      "Zzz… *dramatic snore*"
+    ],
+    "sippy": [
+     "I'm a LITTLE thirsty… just saying.",
+     "A sip would be divine right now."
     ]
    },
    "water_accept": [
@@ -238,6 +256,10 @@ export const LINES = {
     ],
     "asleep": [
      "Zzz."
+    ],
+    "sippy": [
+     "I'll need water soon.",
+     "Not urgent, but water would be nice."
     ]
    },
    "water_accept": [
@@ -320,6 +342,10 @@ export const LINES = {
     ],
     "asleep": [
      "…dreaming of sunlight…"
+    ],
+    "sippy": [
+     "I keep dreaming of a little rain…",
+     "Is that water I'm thinking about?"
     ]
    },
    "water_accept": [
@@ -402,6 +428,10 @@ export const LINES = {
     ],
     "asleep": [
      "Zzz."
+    ],
+    "sippy": [
+     "Soil: drying.",
+     "Water soon."
     ]
    },
    "water_accept": [
@@ -486,6 +516,10 @@ export const LINES = {
     ],
     "asleep": [
      "Zzz… *ronquido dramático*"
+    ],
+    "sippy": [
+     "Tengo un POQUITO de sed… nomás digo.",
+     "Un sorbito me caería divino."
     ]
    },
    "water_accept": [
@@ -569,6 +603,10 @@ export const LINES = {
     ],
     "asleep": [
      "Zzz."
+    ],
+    "sippy": [
+     "Pronto voy a necesitar agua.",
+     "No es urgente, pero agua me vendría bien."
     ]
    },
    "water_accept": [
@@ -651,6 +689,10 @@ export const LINES = {
     ],
     "asleep": [
      "…soñando con el sol…"
+    ],
+    "sippy": [
+     "Sueño con una lluviecita…",
+     "¿Será agua eso en lo que pienso?"
     ]
    },
    "water_accept": [
@@ -733,6 +775,10 @@ export const LINES = {
     ],
     "asleep": [
      "Zzz."
+    ],
+    "sippy": [
+     "Tierra: secándose.",
+     "Agua pronto."
     ]
    },
    "water_accept": [
@@ -783,11 +829,19 @@ export const NUDGES = {
   en: { water: { drama: 'I\'m WILTING! Water, please!', steady: 'It\'s water time, please.', dreamer: 'I dreamt of rain… could you water me?', stoic: 'Soil: dry.' },
         light: { drama: 'It\'s SO dark! Move me to the light!', steady: 'Light is low. Could you move me?', dreamer: 'I miss the sun a little…', stoic: 'Light: low.' },
         dry:   { drama: 'I\'m drowning! No more water!', steady: 'Too much water. Please skip watering.', dreamer: 'I feel like I\'m sinking… let me dry.', stoic: 'Too wet. Stop watering.' },
-        photo: { drama: 'Send me a photo, I want to see myself!', steady: 'Could you send a photo of me?', dreamer: 'Could you show me how I look today?', stoic: 'Photo, please.' } },
+        photo: { drama: 'Send me a photo, I want to see myself!', steady: 'Could you send a photo of me?', dreamer: 'Could you show me how I look today?', stoic: 'Photo, please.' },
+        retake: { drama: 'That photo is NOT my best side! Another one, please!', steady: 'I couldn\'t see myself well. Another photo, please.', dreamer: 'The photo came out blurry, like a dream… try again?', stoic: 'Photo unclear. Retake.' },
+        shade: { drama: 'I\'m BURNING! Get me out of the sun!', steady: 'Too much sun here. Please move me a bit away.', dreamer: 'The sun is too strong for me… a little shade?', stoic: 'Light: too strong. Move.' },
+        mist:  { drama: 'My leaves are so DRY! Mist me, please!', steady: 'A little mist would help my leaves.', dreamer: 'I\'d love some light rain on my leaves…', stoic: 'Leaves: dry. Mist.' },
+        sippy: { drama: 'I\'m getting thirsty… don\'t make me wilt!', steady: 'I\'ll need water soon.', dreamer: 'I keep thinking about water…', stoic: 'Soil: drying.' } },
   es: { water: { drama: '¡Me MARCHITO! ¡Agua, por favor!', steady: 'Ya es hora del agua, por favor.', dreamer: 'Soñé con lluvia… ¿me riegas?', stoic: 'Tierra: seca.' },
         light: { drama: '¡Está TAN oscuro! ¡Llévame a la luz!', steady: 'Hay poca luz. ¿Me mueves?', dreamer: 'Extraño un poquito el sol…', stoic: 'Luz: poca.' },
         dry:   { drama: '¡Me ahogo! ¡Ya no más agua!', steady: 'Demasiada agua. Sáltate el riego, por favor.', dreamer: 'Siento que me hundo… déjame secar.', stoic: 'Muy mojada. No riegues.' },
-        photo: { drama: '¡Mándame una foto, quiero verme!', steady: '¿Me mandas una foto?', dreamer: '¿Me enseñas cómo me veo hoy?', stoic: 'Foto, por favor.' } }
+        photo: { drama: '¡Mándame una foto, quiero verme!', steady: '¿Me mandas una foto?', dreamer: '¿Me enseñas cómo me veo hoy?', stoic: 'Foto, por favor.' },
+        retake: { drama: '¡Esa foto NO es mi mejor ángulo! ¡Otra, por favor!', steady: 'No me alcancé a ver bien. Otra foto, por favor.', dreamer: 'La foto salió borrosa, como un sueño… ¿otra?', stoic: 'Foto poco clara. Repetir.' },
+        shade: { drama: '¡Me QUEMO! ¡Sácame del sol!', steady: 'Aquí me da mucho sol. Muéveme un poco, por favor.', dreamer: 'El sol está muy fuerte para mí… ¿un poco de sombra?', stoic: 'Luz: demasiada. Mover.' },
+        mist:  { drama: '¡Tengo las hojas TAN secas! ¡Rocíame!', steady: 'Un poco de rocío le haría bien a mis hojas.', dreamer: 'Me encantaría una lluviecita en las hojas…', stoic: 'Hojas: secas. Rociar.' },
+        sippy: { drama: 'Me está dando sed… ¡no me dejes marchitar!', steady: 'Pronto voy a necesitar agua.', dreamer: 'No dejo de pensar en agua…', stoic: 'Tierra: secándose.' } }
 };
 
 export function fmt(s, vars = {}) { return String(s).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? ''); }

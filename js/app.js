@@ -3,6 +3,7 @@ import { SEED_MINUTES } from './config.js';
 import { moodSVG, seedSVG, radarSVG, hatchSVG, reactionSVG, REACTION_MS } from './lulu.js';
 import { decide, defaultPersonality, personalityFromCalibration, careRecord, lightResponse, analyzePhoto, period as periodOf, useDemoTiming } from './engine.js';
 import { UI, ACTIVITY, MOODNAME, ARCH_DESC, ARCH_NAME, LINES, fmt, line } from './text.js';
+import { topicFor, subscribeLink, push, tellWizard } from './notify.js';
 
 // participant code from the link: index.html#P1 (or index.html?p=P1). Add "-fast" (#P1-fast) for a 1-minute seed when testing.
 const params = new URLSearchParams(location.search);
@@ -44,9 +45,13 @@ function touchSeen() { if (Date.now() - lastSeenWrite > 60000) { lastSeenWrite =
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.addEvent(CODE, 'open'); touchSeen(); render(); } });
 
 const save = patch => S.saveParticipant(CODE, patch);
+const wizLink = () => location.href.replace(/index\.html.*$|#.*$/, '').replace(/\/?$/, '/') + 'wizard.html';
+const who = () => `${CODE}${P && P.petName ? ' (' + P.petName + ')' : ''}`;
+const tell = msg => tellWizard(`${who()}: ${msg}`, wizLink());
+const CARE_ES = { water: 'regó 💧', mist: 'roció 🌫️', wipe: 'limpió las hojas 🍃', light: 'movió la planta y mandó foto 📷' };
 
 // ---------------------------------------------------------------- router
-const FORMS = new Set(['consent', 'pre', 'schedule', 'schedule-edit', 'hatch', 'final']);
+const FORMS = new Set(['notif', 'consent', 'pre', 'schedule', 'schedule-edit', 'hatch', 'final']);
 let lastScreen = null;
 function screenId() {
   if (!P || !P.lang) return 'lang';
@@ -66,7 +71,7 @@ function render(force) {
   if (!force && id === lastScreen && FORMS.has(id)) return; // never wipe a half-filled form
   lastScreen = id;
   const banner = mode === 'demo' ? `<div class="demo">${T().demo} <a href="wizard.html">Wizard panel →</a></div>` : '';
-  const html = { lang: screenLang, consent: screenConsent, pre: screenPre, schedule: () => screenSchedule(), place: screenPlace, seed: screenSeed, hatch: screenHatch, final: screenFinal, profile: screenProfile, home: screenHome, 'schedule-edit': () => screenSchedule(true) }[id]();
+  const html = { lang: screenLang, consent: screenConsent, notif: screenNotif, pre: screenPre, schedule: () => screenSchedule(), place: screenPlace, seed: screenSeed, hatch: screenHatch, final: screenFinal, profile: screenProfile, home: screenHome, 'schedule-edit': () => screenSchedule(true) }[id]();
   $app.innerHTML = banner + html;
   bind();
 }
@@ -80,7 +85,17 @@ function screenConsent() {
   const t = T();
   return `<div class="screen"><h1>${t.consentTitle}</h1><p>${t.consentBody}</p>
   <label class="chip"><input type="checkbox" id="agree"><span>${t.consentCheck}</span></label>
+  <label class="chip"><input type="checkbox" id="agreePhotos"><span>${t.consentPhotos}</span></label>
+  <label class="chip"><input type="checkbox" id="agreeNotif"><span>${t.consentNotif}</span></label>
   <button class="btn primary block" id="consentGo" disabled>${t.continue}</button></div>`;
+}
+function screenNotif() {
+  const t = T(), topic = topicFor(CODE);
+  return `<div class="screen"><h1>${t.notifTitle}</h1><p class="muted">${t.notifHint}</p>
+  <ol class="steps"><li>${t.notifSteps[0]}</li><li>${t.notifSteps[1]}<div class="topic"><code>${esc(topic)}</code></div>
+  <div class="row"><a class="btn soft" href="${esc(subscribeLink(topic))}">${t.notifOpen}</a><button class="btn ghost" id="copyTopic">${t.notifCopy}</button></div></li>
+  <li>${t.notifSteps[2]}<div class="row"><button class="btn soft" id="notifTest">${t.notifTest}</button></div><p class="muted small" id="notifMsg"></p></li></ol>
+  <button class="btn primary block" id="notifOk">${t.notifDone}</button><button class="btn ghost block" id="notifSkip">${t.notifSkip}</button></div>`;
 }
 const radio = (name, opts, vals) => `<div class="choices" role="radiogroup">${opts.map((o, i) => `<label class="chip"><input type="radio" name="${name}" value="${esc(vals ? vals[i] : o)}"><span>${esc(o)}</span></label>`).join('')}</div>`;
 const scale5 = (name, left, right, extra) => `<div class="scale" role="radiogroup">${[1, 2, 3, 4, 5].map(v => `<label class="chip"><input type="radio" name="${name}" value="${v}" aria-label="${v}"><span>${v}</span></label>`).join('')}</div><div class="ends"><span>${esc(left)}</span><span>${esc(right)}</span></div>${extra || ''}`;
@@ -156,7 +171,8 @@ function screenHome() {
   const lastWaterRaw = (P.pending || []).filter(c => c.type === 'water').map(c => c.at).sort().pop();
   const dream = lastWaterRaw && (now() - new Date(lastWaterRaw)) < 6 * 3600e3 && (P.state?.leaves || 'up') === 'down';
   const final = P.finalRequested && !P.post ? `<div style="padding:10px 14px 0"><div class="warn" style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span>${t.finalBanner}</span><button class="btn primary" data-tab="final">${t.finalBtn}</button></div></div>` : (P.post ? `<div style="padding:10px 14px 0"><div class="card small">${t.thanks}</div></div>` : '');
-  return `${final}<div class="top"><div style="display:flex;gap:10px;align-items:center"><span class="name">${name}</span><span class="pill">${ARCH_NAME[lang()][pers.id]}</span></div></div>
+  const sig = P.signal && P.signal.id !== P.signalSeen ? `<div style="padding:10px 14px 0"><div class="signal" role="status"><b>${fmt(t.signalTitle, { name })}</b><span>${esc(P.signal.text)}</span><button class="btn primary" id="signalOk">${t.signalOk}</button></div></div>` : '';
+  return `${final}${sig}<div class="top"><div style="display:flex;gap:10px;align-items:center"><span class="name">${name}</span><span class="pill">${ARCH_NAME[lang()][pers.id]}</span></div></div>
   <p class="evidence">${fmt(t.evidence, { soil: t.soil[D.soil], light: t.lightW[lightCat], leaves: t.leavesW[D.leaves], photo: ago(P.lastPhotoAt) })}</p>
   ${(() => { const live = reaction && Date.now() < reaction.until;
     const svg = live ? reactionSVG(reaction.kind, reaction.mood, per, { tall: true }) : moodSVG(D.mood, per, pers, { dream, tall: true, label: MOODNAME[lang()][D.mood] }); const key = live ? 'reaction' : D.mood + per;
@@ -206,6 +222,7 @@ async function care(type, extra = {}) {
   const patch = { pending: [...(P.pending || []), rec].slice(-40), lastCareAt: rec.at };
   if (type === 'light') patch.lastPhotoAt = rec.at;
   await save(patch);
+  tell(`${CARE_ES[type]}${repeat ? ' (otra vez, muy pronto)' : ''} · ánimo ${D.mood} · respuesta ${key}${type === 'water' && D.soil === 'wet' ? ' · ⚠️ tierra mojada' : ''}${extra.brightness != null ? ' · brillo ' + Math.round(extra.brightness * 100) + '%' : ''}`);
   await S.addEvent(CODE, 'care', { action: type, response: key, mood: D.mood, soil: D.soil, repeat: !!repeat, overwater: type === 'water' && (D.soil === 'wet' || !!repeat), brightness: extra.brightness ?? null });
 }
 
@@ -267,14 +284,27 @@ function bind() {
   const agree = document.getElementById('agree');
   if (agree) agree.onchange = () => document.getElementById('consentGo').disabled = !agree.checked;
   const cg = document.getElementById('consentGo');
-  if (cg) cg.onclick = () => save({ consent: now().toISOString() });
+  if (cg) cg.onclick = () => { const c = { at: now().toISOString(), participate: true, photos: document.getElementById('agreePhotos').checked, notif: document.getElementById('agreeNotif').checked };
+    save({ consent: c }); S.addEvent(CODE, 'consent', { photos: c.photos, notif: c.notif }); tell(`aceptó participar · fotos en el paper: ${c.photos ? 'sí' : 'no'} · notificaciones: ${c.notif ? 'sí' : 'no'}`); };
+  const ct = document.getElementById('copyTopic');
+  if (ct) ct.onclick = async () => { try { await navigator.clipboard.writeText(topicFor(CODE)); ct.textContent = T().notifCopied; } catch { /* the topic is shown on screen */ } };
+  const nt = document.getElementById('notifTest');
+  if (nt) nt.onclick = async () => { await push(topicFor(CODE), { title: (P.petName || 'Lulu') + ' 🌱', message: T().notifTestMsg, tags: ['seedling'], click: location.href }); document.getElementById('notifMsg').textContent = T().notifTestSent; S.addEvent(CODE, 'notif_test'); };
+  const no = document.getElementById('notifOk');
+  if (no) no.onclick = () => { save({ notifSetup: 'ok', notifSetupAt: now().toISOString() }); S.addEvent(CODE, 'notif_setup', { result: 'ok' }); tell('configuró las notificaciones ✓'); };
+  const ns = document.getElementById('notifSkip');
+  if (ns) ns.onclick = () => { save({ notifSetup: 'skipped', notifSetupAt: now().toISOString() }); S.addEvent(CODE, 'notif_setup', { result: 'skipped' }); tell('se saltó las notificaciones'); };
+  const nset = document.getElementById('notifAgain');
+  if (nset) nset.onclick = () => { save({ consent: { ...(typeof P.consent === 'object' ? P.consent : { at: P.consent, participate: true }), notif: true }, notifSetup: null }); };
+  const sok = document.getElementById('signalOk');
+  if (sok) sok.onclick = () => { const id = P.signal && P.signal.id; save({ signalSeen: id }); S.addEvent(CODE, 'signal_seen', { signal: P.signal && P.signal.type }); };
   const pre = document.getElementById('preGo');
   if (pre) pre.onclick = () => {
     const ans = { age: document.getElementById('age').value, gender: val('gender'), living: val('living'), pets: val('pets'), plantsNow: val('plantsNow'), peaceBefore: val('peaceBefore'), likePlants: val('likePlants'), likeGames: val('likeGames'), ios: val('ios'), godspeed: [0, 1, 2, 3, 4, 5].map(i => val('god' + i)) };
     const missing = !ans.age || !ans.living || !ans.pets || !ans.plantsNow || !ans.peaceBefore || !ans.likePlants || !ans.likeGames || !ans.ios || ans.godspeed.includes(null);
     const err = document.getElementById('preErr');
     if (missing) { err.hidden = false; err.textContent = lang() === 'es' ? 'Falta contestar alguna pregunta.' : 'Some questions are still unanswered.'; return; }
-    save({ pre: { ...ans, at: now().toISOString() } });
+    save({ pre: { ...ans, at: now().toISOString() } }); tell('terminó el cuestionario inicial');
   };
   const sg = document.getElementById('schedGo');
   if (sg) sg.onclick = () => { const s = {}; ['wake', 'leave', 'home', 'sleep'].forEach(k => s[k] = document.getElementById('s_' + k).value); const wasEditing = editingSched; editingSched = false; tab = wasEditing ? 'profile' : 'home'; save({ schedule: s }).then(() => render(true)); };
@@ -287,7 +317,7 @@ function bind() {
     pg.disabled = true; const at = now().toISOString();
     await S.addPhoto(CODE, { at, dataUrl: draft.photo.dataUrl, brightness: draft.photo.brightness, kind: 'placement' });
     await save({ placePhotoAt: at, lastPhotoAt: at, seedStart: at, calib: { brightness: draft.photo.brightness, green: draft.photo.green, at }, state: { ...(P.state || {}), light: draft.photo.brightness, lightAt: at, leaves: P.state?.leaves || 'up' } });
-    S.addEvent(CODE, 'placement', { brightness: draft.photo.brightness, green: draft.photo.green }); draft.photo = null;
+    S.addEvent(CODE, 'placement', { brightness: draft.photo.brightness, green: draft.photo.green }); tell(`mandó la foto del lugar 📷 (brillo ${Math.round(draft.photo.brightness * 100)}%) · empieza la semilla`); draft.photo = null;
   };
   clearInterval(seedTimer);
   const sl = document.getElementById('seedLeft');
@@ -297,7 +327,7 @@ function bind() {
   const pn = document.getElementById('petName');
   if (pn) { pn.oninput = () => document.getElementById('hatchGo').disabled = !pn.value.trim(); }
   const hg = document.getElementById('hatchGo');
-  if (hg) hg.onclick = async () => { const at = now().toISOString(); const pers = P.personality || personalityFromCalibration(P.calib, CODE); await save({ petName: pn.value.trim(), hatched: true, hatchedAt: at, personality: pers }); S.addEvent(CODE, 'hatch', { personality: pers.id, eager: pers.eager, expressive: pers.expressive }); say(line(lang(), pers.id, 'hatch', 0)); };
+  if (hg) hg.onclick = async () => { const at = now().toISOString(); const pers = P.personality || personalityFromCalibration(P.calib, CODE); await save({ petName: pn.value.trim(), hatched: true, hatchedAt: at, personality: pers }); S.addEvent(CODE, 'hatch', { personality: pers.id, eager: pers.eager, expressive: pers.expressive }); tell(`su planta brotó: ${pn.value.trim()} · ${pers.name} 🌱`); say(line(lang(), pers.id, 'hatch', 0)); };
   const pet = document.getElementById('pet');
   if (pet) {
     const tap = () => { const D = decide(P, now()); const txt = line(lang(), D.personality.id, 'tap', D.lineSeed + tapCount++, D.mood); say(txt); S.addEvent(CODE, 'tap', { mood: D.mood }); };
@@ -320,6 +350,6 @@ function bind() {
     const err = document.getElementById('finErr');
     if (!ans.ios || ans.godspeed.includes(null) || ans.sus.includes(null)) { err.hidden = false; err.textContent = lang() === 'es' ? 'Falta contestar alguna pregunta.' : 'Some questions are still unanswered.'; return; }
     if (sum !== 100) { err.hidden = false; err.textContent = fmt(T().attrHint, { n: sum }); return; }
-    tab = 'home'; save({ post: { ...ans, at: now().toISOString() } }); S.addEvent(CODE, 'final_done');
+    tab = 'home'; save({ post: { ...ans, at: now().toISOString() } }); S.addEvent(CODE, 'final_done'); tell('terminó el cuestionario final 🎉');
   };
 }

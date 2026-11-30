@@ -70,8 +70,9 @@ export function period(now, schedule = {}) {
 }
 
 // ---------- soil model: estimate drifts toward dry between observations
-const SOIL_VALUE = { dry: 0.2, ok: 0.55, wet: 0.9 };
-export function soilFromValue(v) { return v < 0.3 ? 'dry' : v > 0.75 ? 'wet' : 'ok'; }
+const SOIL_VALUE = { dry: 0.2, low: 0.36, ok: 0.55, wet: 0.9 };
+// low = 'a bit dry': needs water soon, but the plant is still fine
+export function soilFromValue(v) { return v < 0.28 ? 'dry' : v < 0.42 ? 'low' : v > 0.75 ? 'wet' : 'ok'; }
 export function moistureNow(state, now) {
   const v = state.moist ?? SOIL_VALUE.ok, at = state.moistAt ? new Date(state.moistAt) : now;
   const days = Math.max(0, (now - at) / 864e5);
@@ -117,17 +118,19 @@ export function decide(p, now = new Date()) {
     needs = ['water'];
     mood = pickWeighted(leaves === 'down' ? { grumpy: 0.3 + 0.6 * pers.expressive, thirsty: 1 } : { thirsty: 1, grumpy: 0.25 * pers.expressive }, r);
   }
+  else if (soil === 'low' && leaves === 'down' && per !== 'asleep') { needs = ['water']; mood = 'thirsty'; }
   else if (per === 'asleep') mood = 'asleep';
   else if (per === 'sleepy') mood = 'sleepy';
   else if (recentWater && leaves === 'down') mood = 'recovering';
   else if (soil === 'wet' && leaves === 'down') { mood = 'soggy'; needs = ['dry']; }  // wet + drooping, no recent water
+  else if (soil === 'low') { mood = 'sippy'; needs = ['water']; }
   else if (per === 'day' && light < 0.3) { mood = 'tired'; needs = ['light']; }
   else if (per === 'cozy') mood = 'cozy';
   else mood = pickWeighted({ content: 1, playful: light >= 0.5 ? 0.3 + 0.7 * pers.eager : 0 }, r);
   // prepared responses (fixed at decision time)
   const night = mood === 'asleep' || mood === 'sleepy'; // a critical need (dry/soaked) answers normally even at night
   const prepared = {
-    water: night ? 'sleepy' : soil === 'dry' ? 'water_accept' : soil === 'wet' ? 'water_refuse' : 'water_noneed',
+    water: night ? 'sleepy' : (soil === 'dry' || soil === 'low') ? 'water_accept' : soil === 'wet' ? 'water_refuse' : 'water_noneed',
     mist: night ? 'sleepy' : mood === 'soggy' ? 'mist_refuse' : 'mist_accept',
     wipe: night ? 'sleepy' : mood === 'grumpy' ? 'wipe_refuse' : 'wipe_accept',  // grumpy turns away from a caress
     light: night ? 'sleepy' : 'light' // depends on the photo itself

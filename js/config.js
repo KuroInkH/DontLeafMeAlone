@@ -22,3 +22,10 @@ export const FIREBASE_CONFIG = {
 
 // Seed (calibration) length in minutes. Add ?fast=1 to a participant link to make it 1 minute for testing.
 export const SEED_MINUTES = 120;
+
+// Push notifications through ntfy (free app, no account): https://ntfy.sh
+// The researcher subscribes to WIZARD_TOPIC in the ntfy app to hear about every care action.
+// Each participant gets their own topic (see topicFor in notify.js). Topics work like passwords: keep them private.
+export const NTFY_SERVER = 'https://ntfy.sh';
+export const WIZARD_TOPIC = 'dlma-wizard-4de22a3e';
+export const TOPIC_SALT = '6aed513fb3bf';

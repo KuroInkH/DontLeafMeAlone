@@ -94,3 +94,8 @@ ul.guide { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 @keyframes moodOut { 0% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes moodIn { 0% { transform: scale(0.96); } 60% { transform: scale(1.02); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .mood-out, .mood-in .lulu-svg, .bubble, .scene-warn { animation: none !important; } .mood-out { display: none; } }
+/* message from the plant (sent by the researcher) */
+.signal { background: #FFF8E6; border: 2px solid #F2C94C; border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+.signal .btn { align-self: flex-end; min-height: 38px; }
+.steps { padding-left: 20px; display: flex; flex-direction: column; gap: 12px; }
+.topic code { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 6px 0; font-size: 15px; user-select: all; }
