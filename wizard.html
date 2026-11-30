@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Wizard panel · Don't Leaf Me Alone</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="css/app.css">
+<style>
+body { background: var(--bg); }
+.wz { max-width: 1280px; margin: 0 auto; padding: 24px 28px 40px; display: flex; flex-direction: column; gap: 18px; }
+.wz header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.tile { background: #fff; border-radius: 16px; padding: 12px 16px; } .tile b { font-size: 28px; display: block; }
+.tile.alert { background: var(--warn-bg); color: var(--warn); }
+.cols { display: flex; flex-wrap: wrap; gap: 18px; align-items: flex-start; }
+.cards { flex: 999 1 560px; min-width: 0; display: flex; flex-wrap: wrap; gap: 14px; }
+.pcard { flex: 1 1 330px; background: #fff; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.pcard .hd { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.pcard .hd b { font-size: 17px; }
+.seg { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.seg span { width: 52px; font-size: 12px; font-weight: 800; }
+.seg button { min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+.seg button[aria-pressed=true] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.side { flex: 1 1 300px; display: flex; flex-direction: column; gap: 14px; }
+.panel { background: #fff; border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+.photos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.photos figure { margin: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: #E9EEE8; }
+.log { font-size: 13px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; }
+.pending { border: 2px dashed var(--line); border-radius: 14px; padding: 12px; font-size: 13px; color: var(--muted); }
+.nudge { background: var(--green-soft); border-radius: 10px; padding: 8px 10px; font-size: 13px; display: flex; flex-direction: column; gap: 6px; }
+.mini { min-height: 34px; padding: 0 12px; border-radius: 9px; font-size: 13px; font-weight: 800; border: none; cursor: pointer; }
+.mini.soft { background: var(--accent-soft); color: var(--accent-ink); } .mini.ghost { background: #fff; border: 1px solid var(--line); }
+.mini.dark { background: var(--ink); color: #fff; }
+.thumb { width: 56px; height: 56px; border-radius: 10px; overflow: hidden; flex: none; } .thumb svg { width: 100%; height: 100%; display: block; }
+a.link { font-size: 12px; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="wz" id="wz"></div>
+<script type="module" src="js/wizard.js"></script>
+</body>
+</html>
