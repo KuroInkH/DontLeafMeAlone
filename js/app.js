@@ -186,10 +186,19 @@ function ago(iso) {
   const m = Math.max(0, Math.round((now() - new Date(iso)) / 60000));
   return fmt(t.ago, { t: m < 60 ? `${m} ${t.min}` : m < 1440 ? `${Math.round(m / 60)} ${t.h}` : `${Math.round(m / 1440)} ${t.d}` });
 }
-function cls(type) { if (warned.has(type) && !inCooldown(type)) warned.delete(type); return warned.has(type) ? 'wait' : ''; }
+// care button state: 'done' (marked) from the moment it is pressed until its cooldown ends; 'wait' if pressed again too soon
+const pressedAt = {};   // marks the button the instant it is pressed, before the save comes back
+const justPressed = type => !!pressedAt[type] && (Date.now() - pressedAt[type]) < cooldownMs(type) && !askedSince(type, new Date(pressedAt[type]).toISOString());
+function cls(type) { if (!inCooldown(type) && !justPressed(type)) { warned.delete(type); return ''; } return warned.has(type) ? 'wait' : 'done'; }
+let doneTimer = null;
+function refreshWhenCooldownEnds() {
+  const left = ['water', 'mist', 'wipe', 'light'].map(type => { const prev = ((P && P.pending) || []).filter(c => c.type === type).map(c => c.at).sort().pop(); return prev ? new Date(prev).getTime() + cooldownMs(type) - now().getTime() : -1; }).filter(ms => ms > 0);
+  clearTimeout(doneTimer); if (left.length) doneTimer = setTimeout(() => render(), Math.min(Math.min(...left) + 500, 6 * 3600e3)); // capped: browsers break timers past ~24 days
+}
 let shownMood = null, shownSVG = null, reaction = null;
 function screenHome() {
   if (P && P.scheduled && P.scheduled.length) setTimeout(deliverDue, 0);
+  setTimeout(refreshWhenCooldownEnds, 0);
   const t = T(), D = decide(P, now()), pers = D.personality, name = esc(P.petName || 'Lulu');
   const lightCat = D.light < 0.3 ? 'low' : D.light > 0.8 ? 'high' : 'mid';
   const per = D.period === 'asleep' ? 'night' : D.period;
@@ -220,20 +229,26 @@ function tabs() {
 }
 function say(text) { bubble = text; clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { bubble = null; render(); }, 5000); render(); }
 
-const TOO_SOON_H = { water: 6, mist: 2, wipe: 12, light: 1 };   // cooldown per care action
+// Cooldown per care action, from peace lily care: water about once a week (when the top 2-3 cm of soil are dry),
+// mist at most once a day, wipe the leaves every couple of weeks, and don't move her around more than once a day.
+// A request from the plant (wizard signal or scripted message) for that care ends the cooldown early.
+const TOO_SOON_H = { water: 7 * 24, mist: 24, wipe: 14 * 24, light: 24 };
+const ASKS_FOR = { water: 'water', sippy: 'water', mist: 'mist', wipe: 'wipe', photo: 'light', retake: 'light', light: 'light', shade: 'light' };
 let DEMO_FAST = false;                                             // demo: every cooldown is 30 s
 const cooldownMs = type => DEMO_FAST ? 30000 : TOO_SOON_H[type] * 3600e3;
 let warnMsg = null, warnTimer = null; const warned = new Set();
-const inCooldown = type => { const prev = ((P && P.pending) || []).filter(c => c.type === type).map(c => c.at).sort().pop(); return prev && (now() - new Date(prev)) < cooldownMs(type); };
+const askedSince = (type, t) => { const sg = P && P.signal; return !!(sg && sg.at && ASKS_FOR[sg.type] === type && new Date(sg.at) > new Date(t)); };
+const inCooldown = type => { const prev = ((P && P.pending) || []).filter(c => c.type === type).map(c => c.at).sort().pop(); return !!prev && (now() - new Date(prev)) < cooldownMs(type) && !askedSince(type, prev); };
 async function care(type, extra = {}) {
   const D = decide(P, now()), arch = D.personality.id;
   const prev = (P.pending || []).filter(c => c.type === type).map(c => c.at).sort().pop();
-  const repeat = prev && (now() - new Date(prev)) < cooldownMs(type);
+  const repeat = inCooldown(type);
+  if (!repeat) pressedAt[type] = Date.now();
   let key = D.prepared[type];
   if (type === 'light' && key === 'light') key = lightResponse(extra.brightness);
   if (repeat) {
     key = 'again';
-    warned.add(type); setTimeout(() => render(), cooldownMs(type) + 500);
+    warned.add(type);
     warnMsg = fmt(T().tooSoon[type], { name: P.petName || 'Lulu' }); clearTimeout(warnTimer);
     warnTimer = setTimeout(() => { warnMsg = null; render(); }, 7000);
   }

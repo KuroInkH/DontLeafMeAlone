@@ -114,7 +114,9 @@ function zzz() {
       `<animate attributeName="opacity" values="0;1;0" dur="3s" begin="${i * 0.8}s" repeatCount="indefinite"></animate></g>`;
   }).join('');
 }
-function decor(period) {
+// sky decoration; in the tall home scene the sun/moon sit higher (dy < 0), up in the sky instead of beside the flower
+function decor(period, dy = 0) { const d = skyBody(period); return dy ? `<g transform="translate(0,${dy})">${d}</g>` : d; }
+function skyBody(period) {
   if (period === 'day') return '<circle cx="190" cy="30" r="13" fill="#F2C14E"></circle>';
   if (period === 'cozy') return '<circle cx="190" cy="40" r="13" fill="#E9965A"></circle>';
   if (period === 'sleepy') return '<circle cx="190" cy="30" r="10" fill="#FFFFFF" opacity="0.8"></circle>';
@@ -150,7 +152,7 @@ export function moodSVG(mood, period = 'day', personality = null, opts = {}) {
   const extra = (opts.dream && mood !== 'recovering' ? (mood === 'grumpy' ? `<g transform="translate(220,0) scale(-1,1)">${DREAM}</g>` : DREAM) : '') + (opts.extra || '');
   const top = opts.tall ? 70 : 0; // tall: extra sky above the plant for the speech bubble
   return `<svg viewBox="0 ${-top} 220 ${225 + top}" class="lulu-svg" role="img" aria-label="${opts.label || mood}" xmlns="http://www.w3.org/2000/svg">` +
-    `<rect y="${-top}" width="220" height="${225 + top}" fill="${bg}"></rect>${opts.noDecor ? '' : decor(period)}${under}${MOUND}${body}${over}${extra}</svg>`;
+    `<rect y="${-top}" width="220" height="${225 + top}" fill="${bg}"></rect>${opts.noDecor ? '' : decor(period, opts.tall ? SKY_DY : 0)}${under}${MOUND}${body}${over}${extra}</svg>`;
 }
 
 // Seed shown during calibration. glow 0..1 from photo brightness.
@@ -250,7 +252,8 @@ function bulb() {
     `<rect x="-7" y="12" width="14" height="8" rx="2" fill="#B9C1C9" stroke="#1F2A24" stroke-width="2"></rect><path d="M-4,-2 C-3,4 3,4 4,-2" stroke="#E0A000" stroke-width="1.8" fill="none"></path></g>`;
 }
 // too much sun: harmful red rays snake from the sun into her, and she sweats
-function sunny() {
+const SKY_DY = -78;
+function sunny(dy = 0) {
   const drop = (x, y, d) => `<path d="M${x},${y} C${x - 3},${y + 6} ${x - 3},${y + 9} ${x},${y + 10} C${x + 3},${y + 9} ${x + 3},${y + 6} ${x},${y}Z" fill="#9DC8F7" stroke="#257de0" stroke-width="1" opacity="0">` +
     `<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.7;1" dur="1.6s" begin="${d}s" repeatCount="3"></animate>` +
     `<animateTransform attributeName="transform" type="translate" values="0,0;0,14" dur="1.6s" begin="${d}s" repeatCount="3"></animateTransform></path>`;
@@ -260,10 +263,10 @@ function sunny() {
     `<animate attributeName="opacity" values="0;0.95;0.95;0" keyTimes="0;0.1;0.85;1" dur="${RD - delay}s" begin="${delay}s" fill="freeze"></animate></path>`;
   const glow = `<ellipse cx="110" cy="138" rx="98" ry="76" fill="#F2553F" opacity="0"><animate attributeName="opacity" values="0;0.32;0.2;0.32;0.2;0" keyTimes="0;0.15;0.35;0.55;0.8;1" dur="${RD}s" fill="freeze"></animate></ellipse>`;
   const sunPulse = `<circle cx="190" cy="30" r="16" fill="#F58A3C" opacity="0"><animate attributeName="opacity" values="0;0.8;0.4;0.8;0.4;0" keyTimes="0;0.1;0.3;0.5;0.8;1" dur="${RD}s" fill="freeze"></animate><animate attributeName="r" values="14;20;14" dur="0.9s" repeatCount="indefinite"></animate></circle>`;
-  return sunPulse + glow +
+  return `<g transform="translate(0,${dy})">` + sunPulse +
     ray('M184,42 C172,56 184,66 168,78 C156,88 166,96 152,104', 0) +
     ray('M176,32 C158,38 164,52 146,56 C132,60 136,74 122,80', 0.6) +
-    ray('M194,48 C198,66 182,74 188,92 C192,104 180,110 176,120', 1.2) +
+    ray('M194,48 C198,66 182,74 188,92 C192,104 180,110 176,120', 1.2) + '</g>' + glow +
     drop(84, 118, 0.4) + drop(136, 110, 0.9) + drop(104, 100, 1.3);
 }
 // too dark: the scene dims dramatically
@@ -274,7 +277,7 @@ export function reactionSVG(kind, mood, period = 'day', opts = {}) {
   const [rots, colors, sp, o = {}] = POSE[mood] || POSE.content;
   const top = opts.tall ? 70 : 0, bg = BG[period] || BG.day;
   const plantG = kind === 'refuse' ? refusePlant(rots, colors, sp, o) : (kind === 'accept' || kind === 'nod') ? acceptPlant(rots, colors, sp, o) : staticPlant(rots, colors, sp, o);
-  const fx = kind === 'accept' ? heart(92, 112, 0.2) + heart(126, 104, 0.5, 0.8) + heart(110, 90, 0.8, 0.65) : kind === 'dim' ? bulb() : kind === 'bright' ? sunny() : '';
+  const fx = kind === 'accept' ? heart(92, 112, 0.2) + heart(126, 104, 0.5, 0.8) + heart(110, 90, 0.8, 0.65) : kind === 'dim' ? bulb() : kind === 'bright' ? sunny(opts.tall ? SKY_DY : 0) : '';
   return `<svg viewBox="0 ${-top} 220 ${225 + top}" class="lulu-svg" role="img" aria-label="${kind}" xmlns="http://www.w3.org/2000/svg">` +
-    `<rect y="${-top}" width="220" height="${225 + top}" fill="${bg}"></rect>${decor(period)}${mood === 'soggy' ? PUDDLE : ''}${MOUND}${plantG}${kind === 'dim' ? darken(top) : ''}${fx}</svg>`;
+    `<rect y="${-top}" width="220" height="${225 + top}" fill="${bg}"></rect>${decor(period, opts.tall ? SKY_DY : 0)}${mood === 'soggy' ? PUDDLE : ''}${MOUND}${plantG}${kind === 'dim' ? darken(top) : ''}${fx}</svg>`;
 }
