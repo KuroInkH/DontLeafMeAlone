@@ -84,6 +84,10 @@ ul.guide { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .attr { display: grid; grid-template-columns: 1fr 110px; gap: 8px; align-items: center; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
+/* care button done: stays marked until the plant can need it again */
+.care .btn.done { background: #E3EFE5; border-color: #A9C9AF; color: #2F5A3A; }
+.care .btn.done svg { color: #3F7A4E; }
+.care .btn.done::after, .care .btn.wait::after { content: '✓'; margin-left: auto; font-weight: 800; }
 /* care button waiting (cooldown after a warning) */
 .care .btn.wait { background: #FCE3CF; border-color: #F0A46E; color: #8A3B12; }
 .care .btn.wait svg { color: #C2581E; }
