@@ -155,3 +155,19 @@ export function analyzePhoto(ctx, w, h) {
   }
   return { brightness: Math.round((s / n / 255) * 100) / 100, green: Math.round((gr / n) * 100) / 100 };
 }
+
+// Next moment when the person is awake and not out at work/school, at or after t.
+// Free windows: [wake, leave) and [home, sleep). Used to hold scheduled notifications.
+export function nextFreeTime(t, schedule = {}) {
+  const hmv = s => { const [h, m] = String(s || '0:0').split(':').map(Number); return h + (m || 0) / 60; };
+  const wake = hmv(schedule.wake || '07:30'), leave = hmv(schedule.leave || '09:00'), home = hmv(schedule.home || '17:30'), sleep = hmv(schedule.sleep || '23:30');
+  const inWin = (x, a, b) => a <= b ? (x >= a && x < b) : (x >= a || x < b);
+  const free = x => inWin(x, wake, leave) || inWin(x, home, sleep);
+  const d = new Date(t);
+  for (let i = 0; i < 48 * 4; i++) {                 // look ahead up to 2 days in 15-minute steps
+    const x = d.getHours() + d.getMinutes() / 60;
+    if (free(x)) return d.getTime();
+    d.setMinutes(Math.floor(d.getMinutes() / 15) * 15 + 15, 0, 0);
+  }
+  return new Date(t).getTime();
+}

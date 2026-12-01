@@ -5,12 +5,13 @@ import { FIREBASE_CONFIG } from './config.js';
 const FB = 'https://www.gstatic.com/firebasejs/10.12.2/';
 let impl = null;
 export let mode = 'demo';
+export let connectionError = null; // set when Firebase was configured but could not be reached
 
 export async function init() {
   if (impl) return impl;
   if (FIREBASE_CONFIG) {
     try { impl = await firebaseImpl(); mode = 'firebase'; return impl; }
-    catch (e) { console.error('Firebase failed, using demo mode', e); }
+    catch (e) { console.error('Firebase failed, using demo mode', e); connectionError = String(e && e.message || e); }
   }
   impl = demoImpl(); mode = 'demo'; return impl;
 }

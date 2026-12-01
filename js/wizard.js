@@ -1,8 +1,8 @@
-import { init, mode } from './store.js';
+import { init, mode, connectionError } from './store.js';
 import { moodSVG } from './lulu.js';
 import { decide, setSoil, defaultPersonality, personalityFromCalibration, ARCHETYPES, moistureNow } from './engine.js';
 import { NUDGES, MOODNAME } from './text.js';
-import { wizardTopic, subscribeLink, tellWizard } from './notify.js';
+import { wizardTopic, subscribeLink, tellWizard, push, topicFor } from './notify.js';
 
 const $ = document.getElementById('wz');
 let S, people = [], events = [], photos = [], newCodeDraft = '';
@@ -16,7 +16,7 @@ function desktopNotify(e) {
   try { new Notification(`${e.code}: ${describe(e)}`, { tag: e.id }); } catch { /* some browsers only allow this from a service worker */ }
 }
 // Signals the wizard can send: shown inside the participant's app, and copied for WhatsApp
-const SIGNALS = [['water', '💧 Water'], ['sippy', '💧 Soon water'], ['dry', '🚱 Too wet'], ['shade', '☀️ Too bright'], ['light', '🌑 Too dark'], ['mist', '🌫️ Mist'], ['photo', '📷 Photo'], ['retake', '🔁 Retake photo']];
+const SIGNALS = [['water', '💧 Water'], ['sippy', '💧 Soon water'], ['dry', '🚱 Too wet'], ['shade', '☀️ Too bright'], ['light', '🌑 Too dark'], ['mist', '🌫️ Mist'], ['wipe', '🍃 Wipe leaves'], ['photo', '📷 Photo'], ['retake', '🔁 Retake photo']];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const now = () => new Date();
 const ago = iso => { if (!iso) return '—'; const m = Math.round((now() - new Date(iso)) / 60000); return m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`; };
@@ -59,7 +59,8 @@ function render() {
   const cards = people.map(card);
   const alerts = cards.reduce((n, c) => n + c.alerts, 0);
   $.innerHTML = `
-  ${mode === 'demo' ? '<div class="demo" style="border-radius:10px">Demo mode: data lives in this browser only. Open index.html#P1-fast in another tab to play the participant (1-minute seed).</div>' : ''}
+  ${connectionError ? `<div class="warn">NOT CONNECTED to Firebase: nothing is being saved. ${esc(connectionError)}</div>` : mode === 'firebase' ? '<div class="small" style="color:#1F5A37;font-weight:800">● Connected to Firebase · data is being saved</div>' : ''}
+  ${mode === 'demo' && !connectionError ? '<div class="demo" style="border-radius:10px">Demo mode: data lives in this browser only. Open index.html#P1-fast in another tab to play the participant (1-minute seed).</div>' : ''}
   <header><div><h1>Wizard panel</h1><p class="muted">Don't Leaf Me Alone · ${now().toLocaleString('en-CA', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</p></div>
   <div class="row"><a class="btn ghost" href="index.html">← Participant app</a><button class="btn ghost" id="csv">Export CSV</button><button class="btn ghost" id="finalAll">Send final questionnaire to all</button></div></header>
   <div class="tiles">
@@ -129,6 +130,7 @@ function card(p) {
     ${(() => { const c = typeof p.consent === 'object' ? p.consent : null; return `<p class="small muted" style="margin:0">Consent ${p.consent ? '✓' : '—'}${c ? ` · photos in paper: <b>${c.photos ? 'yes' : 'no'}</b> · WhatsApp: <b>${c.notif ? 'yes' : 'no'}</b>` : ''}</p>`; })()}
     <div class="sig"><b class="small">Send a message from the plant</b>
       <div class="row">${SIGNALS.map(([k, l]) => `<button class="mini ${k === suggest ? 'dark' : 'ghost'}" data-signal="${k}" data-code="${esc(p.code)}" title="${esc((NUDGES[p.lang || 'en'][k] || {})[pers.id] || '')}">${l}</button>`).join('')}</div>
+      ${(p.scheduled || []).length ? `<p class="small muted" style="margin:0">Scheduled: ${(p.scheduled || []).map(s => `${esc(s.type)} at ${hhmm(s.at)}${s.pushed === false ? ' (push failed)' : ''}`).join(' · ')}</p>` : ''}
       <div class="row" style="align-items:center"><input type="text" placeholder="Custom message…" data-custom="${esc(p.code)}" value="${esc(customDraft[p.code] || '')}" style="flex:1;min-width:140px;min-height:34px"><button class="mini soft" data-signal="custom" data-code="${esc(p.code)}">Send</button></div>
       ${p.signal ? `<span class="small muted">Last: "${esc(p.signal.text)}" · ${ago(p.signal.at)} · ${p.signalSeen === p.signal.id ? 'read ✓' : 'not read yet'}</span>` : ''}
       ${flash[p.code] ? `<span class="small" style="color:var(--accent-ink);font-weight:700">${esc(flash[p.code])}</span>` : ''}</div>
@@ -154,11 +156,13 @@ function bind() {
     if (!text) return;
     const sig = { id: Date.now().toString(36), type, text, at: now().toISOString() };
     await S.saveParticipant(p.code, { signal: sig });
-    S.addEvent(p.code, 'signal_sent', { signal: type, text });
+    // also a real push notification on the participant's phone (ntfy), if they subscribed during setup
+    const pushed = await push(topicFor(p.code), { title: (p.petName || 'Lulu') + ' 🌱', message: text, tags: ['seedling'], click: linkFor(p.code) });
+    S.addEvent(p.code, 'signal_sent', { signal: type, text, pushed });
     const wa = `${p.petName || 'Lulu'} 🌱: ${text}`;
     let copied = false; try { await navigator.clipboard.writeText(wa); copied = true; } catch { /* clipboard blocked */ }
     if (type === 'custom') customDraft[p.code] = '';
-    flash[p.code] = copied ? 'Shown in the app ✓ · text copied, paste it in WhatsApp' : 'Shown in the app ✓ · copy for WhatsApp: ' + wa;
+    flash[p.code] = (pushed ? 'Push sent ✓ · ' : 'Push failed · ') + (copied ? 'shown in the app ✓ · text copied for WhatsApp' : 'shown in the app ✓ · copy for WhatsApp: ' + wa);
     setTimeout(() => { delete flash[p.code]; render(); }, 8000); render();
   });
   // Reset = delete this participant so the link starts from zero (two clicks, no browser dialog). Their old events stay in the log.

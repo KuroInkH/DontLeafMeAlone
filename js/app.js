@@ -1,8 +1,8 @@
-import { init, mode } from './store.js';
+import { init, mode, connectionError } from './store.js';
 import { SEED_MINUTES } from './config.js';
 import { moodSVG, seedSVG, radarSVG, hatchSVG, reactionSVG, REACTION_MS } from './lulu.js';
-import { decide, defaultPersonality, personalityFromCalibration, careRecord, lightResponse, analyzePhoto, period as periodOf, useDemoTiming } from './engine.js';
-import { UI, ACTIVITY, MOODNAME, ARCH_DESC, ARCH_NAME, LINES, fmt, line } from './text.js';
+import { decide, defaultPersonality, personalityFromCalibration, careRecord, lightResponse, analyzePhoto, period as periodOf, useDemoTiming, nextFreeTime } from './engine.js';
+import { UI, ACTIVITY, MOODNAME, ARCH_DESC, ARCH_NAME, LINES, NUDGES, fmt, line } from './text.js';
 import { topicFor, subscribeLink, push, tellWizard } from './notify.js';
 
 // participant code from the link: index.html#P1 (or index.html?p=P1). Add "-fast" (#P1-fast) for a 1-minute seed when testing.
@@ -70,7 +70,8 @@ function render(force) {
   const id = screenId();
   if (!force && id === lastScreen && FORMS.has(id)) return; // never wipe a half-filled form
   lastScreen = id;
-  const banner = mode === 'demo' ? `<div class="demo">${T().demo} <a href="wizard.html">Wizard panel →</a></div>` : '';
+  const banner = connectionError ? `<div class="warn" style="border-radius:0;text-align:center">⚠ ${lang() === 'es' ? 'Sin conexión: tus datos no se están guardando. Avísale a la investigadora.' : 'Not connected: your data is not being saved. Please tell the researcher.'}</div>`
+    : mode === 'demo' ? `<div class="demo">${T().demo} <a href="wizard.html">Wizard panel →</a></div>` : '';
   const html = { lang: screenLang, consent: screenConsent, notif: screenNotif, pre: screenPre, schedule: () => screenSchedule(), place: screenPlace, seed: screenSeed, hatch: screenHatch, final: screenFinal, profile: screenProfile, home: screenHome, 'schedule-edit': () => screenSchedule(true) }[id]();
   $app.innerHTML = banner + html;
   bind();
@@ -147,6 +148,29 @@ function screenSeed() {
 }
 function clock(ms) { const s = Math.max(0, Math.ceil(ms / 1000)), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' : '') + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); }
 let seedTimer = null;
+// Scripted first messages: "I'm thirsty" 5 min after hatching, "mist me" 10 h after, each held until the person's free time.
+const FIRST_MESSAGES = [['water', 5 * 60e3], ['mist', 10 * 3600e3]];
+async function scheduleFirstMessages(pers, petName) {
+  const out = [];
+  for (const [type, after] of FIRST_MESSAGES) {
+    const due = Date.now() + (DEMO_FAST ? (type === 'water' ? 30e3 : 120e3) : after);
+    const atMs = DEMO_FAST ? due : nextFreeTime(due, P.schedule);
+    const text = (NUDGES[lang()][type] || {})[pers.id];
+    const item = { id: 'sch-' + type + '-' + Date.now().toString(36), type, text, at: new Date(atMs).toISOString(), scripted: true };
+    item.pushed = await push(topicFor(CODE), { title: (petName || 'Lulu') + ' 🌱', message: text, tags: ['seedling'], click: location.href, deliverAt: atMs });
+    out.push(item);
+  }
+  S.addEvent(CODE, 'scheduled_messages', { items: out.map(i => i.type + '@' + i.at) });
+  return out;
+}
+// When a scheduled message is due, it becomes the current in-app signal (the push already went out on time).
+function deliverDue() {
+  const due = (P.scheduled || []).filter(s => new Date(s.at) <= now());
+  if (!due.length) return;
+  const last = due[due.length - 1];
+  save({ signal: { id: last.id, type: last.type, text: last.text, at: last.at, scripted: true }, scheduled: (P.scheduled || []).filter(s => new Date(s.at) > now()) });
+  due.forEach(s => S.addEvent(CODE, 'scheduled_delivered', { signal: s.type }));
+}
 function screenHatch() {
   const t = T(), pers = P.personality || personalityFromCalibration(P.calib, CODE);
   return `<div class="screen"><h1>${t.hatchTitle}</h1><p class="muted">${t.hatchHint}</p>
@@ -165,6 +189,7 @@ function ago(iso) {
 function cls(type) { if (warned.has(type) && !inCooldown(type)) warned.delete(type); return warned.has(type) ? 'wait' : ''; }
 let shownMood = null, shownSVG = null, reaction = null;
 function screenHome() {
+  if (P && P.scheduled && P.scheduled.length) setTimeout(deliverDue, 0);
   const t = T(), D = decide(P, now()), pers = D.personality, name = esc(P.petName || 'Lulu');
   const lightCat = D.light < 0.3 ? 'low' : D.light > 0.8 ? 'high' : 'mid';
   const per = D.period === 'asleep' ? 'night' : D.period;
@@ -327,7 +352,7 @@ function bind() {
   const pn = document.getElementById('petName');
   if (pn) { pn.oninput = () => document.getElementById('hatchGo').disabled = !pn.value.trim(); }
   const hg = document.getElementById('hatchGo');
-  if (hg) hg.onclick = async () => { const at = now().toISOString(); const pers = P.personality || personalityFromCalibration(P.calib, CODE); await save({ petName: pn.value.trim(), hatched: true, hatchedAt: at, personality: pers }); S.addEvent(CODE, 'hatch', { personality: pers.id, eager: pers.eager, expressive: pers.expressive }); tell(`su planta brotó: ${pn.value.trim()} · ${pers.name} 🌱`); say(line(lang(), pers.id, 'hatch', 0)); };
+  if (hg) hg.onclick = async () => { const at = now().toISOString(); const pers = P.personality || personalityFromCalibration(P.calib, CODE); await save({ petName: pn.value.trim(), hatched: true, hatchedAt: at, personality: pers, scheduled: await scheduleFirstMessages(pers, pn.value.trim()) }); S.addEvent(CODE, 'hatch', { personality: pers.id, eager: pers.eager, expressive: pers.expressive }); tell(`su planta brotó: ${pn.value.trim()} · ${pers.name} 🌱`); say(line(lang(), pers.id, 'hatch', 0)); };
   const pet = document.getElementById('pet');
   if (pet) {
     const tap = () => { const D = decide(P, now()); const txt = line(lang(), D.personality.id, 'tap', D.lineSeed + tapCount++, D.mood); say(txt); S.addEvent(CODE, 'tap', { mood: D.mood }); };

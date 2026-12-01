@@ -831,6 +831,7 @@ export const NUDGES = {
         dry:   { drama: 'I\'m drowning! No more water!', steady: 'Too much water. Please skip watering.', dreamer: 'I feel like I\'m sinking… let me dry.', stoic: 'Too wet. Stop watering.' },
         photo: { drama: 'Send me a photo, I want to see myself!', steady: 'Could you send a photo of me?', dreamer: 'Could you show me how I look today?', stoic: 'Photo, please.' },
         retake: { drama: 'That photo is NOT my best side! Another one, please!', steady: 'I couldn\'t see myself well. Another photo, please.', dreamer: 'The photo came out blurry, like a dream… try again?', stoic: 'Photo unclear. Retake.' },
+        wipe: { drama: 'My leaves are SO dusty! Wipe them, please!', steady: 'My leaves are dusty. Could you wipe them?', dreamer: 'My leaves feel dusty… could you wipe them?', stoic: 'Leaves: dusty.' },
         shade: { drama: 'I\'m BURNING! Get me out of the sun!', steady: 'Too much sun here. Please move me a bit away.', dreamer: 'The sun is too strong for me… a little shade?', stoic: 'Light: too strong. Move.' },
         mist:  { drama: 'My leaves are so DRY! Mist me, please!', steady: 'A little mist would help my leaves.', dreamer: 'I\'d love some light rain on my leaves…', stoic: 'Leaves: dry. Mist.' },
         sippy: { drama: 'I\'m getting thirsty… don\'t make me wilt!', steady: 'I\'ll need water soon.', dreamer: 'I keep thinking about water…', stoic: 'Soil: drying.' } },
@@ -839,6 +840,7 @@ export const NUDGES = {
         dry:   { drama: '¡Me ahogo! ¡Ya no más agua!', steady: 'Demasiada agua. Sáltate el riego, por favor.', dreamer: 'Siento que me hundo… déjame secar.', stoic: 'Muy mojada. No riegues.' },
         photo: { drama: '¡Mándame una foto, quiero verme!', steady: '¿Me mandas una foto?', dreamer: '¿Me enseñas cómo me veo hoy?', stoic: 'Foto, por favor.' },
         retake: { drama: '¡Esa foto NO es mi mejor ángulo! ¡Otra, por favor!', steady: 'No me alcancé a ver bien. Otra foto, por favor.', dreamer: 'La foto salió borrosa, como un sueño… ¿otra?', stoic: 'Foto poco clara. Repetir.' },
+        wipe: { drama: '¡Mis hojas tienen TANTO polvo! ¡Límpiamelas, por favor!', steady: 'Mis hojas tienen polvo. ¿Me las limpias?', dreamer: 'Siento mis hojas empolvadas… ¿me las limpias?', stoic: 'Hojas: polvo.' },
         shade: { drama: '¡Me QUEMO! ¡Sácame del sol!', steady: 'Aquí me da mucho sol. Muéveme un poco, por favor.', dreamer: 'El sol está muy fuerte para mí… ¿un poco de sombra?', stoic: 'Luz: demasiada. Mover.' },
         mist:  { drama: '¡Tengo las hojas TAN secas! ¡Rocíame!', steady: 'Un poco de rocío le haría bien a mis hojas.', dreamer: 'Me encantaría una lluviecita en las hojas…', stoic: 'Hojas: secas. Rociar.' },
         sippy: { drama: 'Me está dando sed… ¡no me dejes marchitar!', steady: 'Pronto voy a necesitar agua.', dreamer: 'No dejo de pensar en agua…', stoic: 'Tierra: secándose.' } }
