@@ -121,7 +121,8 @@ function card(p) {
     <div class="hd"><b>${esc(p.code)} · ${esc(p.petName || '—')}</b><span class="muted small">${(p.lang || '?').toUpperCase()}</span></div>
     <div style="display:flex;gap:10px;align-items:center"><div class="thumb">${moodSVG(D.mood, D.period === 'asleep' ? 'night' : D.period, pers, { noDecor: true })}</div>
     <div class="small"><b>${MOODNAME.en[D.mood]}</b> · ${D.period}<br>${esc(stage(p))}<br><span class="muted">last seen ${ago(p.lastSeen)}</span><br><span class="muted">last activity: ${lastAct ? esc(describe(lastAct)) + ' · ' + ago(lastAct.at) : '—'}</span></div></div>
-    <div class="seg"><span>Persona</span><span style="width:auto;font-weight:600">${predicted ? `${pers.name} · eager ${pers.eager} · expressive ${pers.expressive}${p.personality ? '' : ' (preview)'}` : 'from the placement photo'}</span></div>
+    <div class="seg"><span>Persona</span><span style="width:auto;font-weight:600">${predicted ? `${pers.name} · eager ${pers.eager} · expressive ${pers.expressive}${p.hatched ? '' : p.personality?.from === 'wizard' ? ' (set by you)' : ' (preview)'}` : 'from the placement photo'}</span></div>
+    ${p.hatched ? '' : `<div class="seg"><span>Change</span>${btn('persona', 'auto', 'Photo', p.personality?.from !== 'wizard')}${Object.values(ARCHETYPES).map(a => btn('persona', a.id, a.name.split(' ')[0], p.personality?.from === 'wizard' && p.personality.id === a.id)).join('')}</div>`}
     <div class="seg"><span>Soil</span>${btn('soil', 'dry', 'Dry', soilCat === 'dry')}${btn('soil', 'low', 'A bit dry', soilCat === 'low')}${btn('soil', 'ok', 'OK', soilCat === 'ok')}${btn('soil', 'wet', 'Soaked', (p.state || {}).soil === 'wet')}<span class="muted" style="width:auto;font-weight:600">est. ${Math.round(m * 100)}%</span></div>
     <div class="seg"><span>Leaves</span>${btn('leaves', 'down', 'Down', leaves === 'down')}${btn('leaves', 'up', 'Up', leaves === 'up')}</div>
     <div class="seg"><span>Light</span>${btn('light', '0.2', 'Low', lightCat === 'low')}${btn('light', '0.55', 'OK', lightCat === 'ok')}${btn('light', '0.9', 'Bright', lightCat === 'high')}</div>
@@ -144,6 +145,13 @@ function card(p) {
 function bind() {
   const upd = async (code, patch) => { const p = people.find(x => x.code === code); const st = { ...(p.state || {}), ...patch, updatedAt: now().toISOString() }; await S.saveParticipant(code, { state: st }); S.addEvent(code, 'wizard_update', { patch: JSON.stringify(patch) }); };
   $.querySelectorAll('[data-soil]').forEach(b => b.onclick = () => { const p = people.find(x => x.code === b.dataset.code); const st = setSoil(p.state || {}, b.dataset.soil, now()); upd(p.code, { moist: st.moist, moistAt: st.moistAt, soil: b.dataset.soil }); });
+  $.querySelectorAll('[data-persona]').forEach(b => b.onclick = () => {
+    const code = b.dataset.code, id = b.dataset.persona, p = people.find(x => x.code === code);
+    if (!p || p.hatched) return;
+    const mid = r => Math.round((r[0] + r[1]) / 2 * 100) / 100, a = ARCHETYPES[id];
+    const personality = id === 'auto' ? null : { id, name: a.name, eager: mid(a.eager), expressive: mid(a.expressive), from: 'wizard' };
+    S.saveParticipant(code, { personality }); S.addEvent(code, 'persona_override', { personality: id, photoPrediction: p.calib ? personalityFromCalibration(p.calib, code).id : null });
+  });
   $.querySelectorAll('[data-leaves]').forEach(b => b.onclick = () => upd(b.dataset.code, { leaves: b.dataset.leaves }));
   $.querySelectorAll('[data-light]').forEach(b => b.onclick = () => upd(b.dataset.code, { light: +b.dataset.light, lightAt: now().toISOString() }));
   $.querySelectorAll('[data-final]').forEach(b => b.onclick = () => { S.saveParticipant(b.dataset.final, { finalRequested: now().toISOString() }); S.addEvent(b.dataset.final, 'final_requested'); });

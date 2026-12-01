@@ -51,8 +51,9 @@ export function personalityFor(id, code) {
 export function personalityFromCalibration(calib, code) {
   const r = rng('calib:' + code), clamp = x => Math.max(0.05, Math.min(0.95, x));
   const b = calib?.brightness ?? 0.45, g = calib?.green ?? 0.25;
-  const eager = clamp((b - 0.2) / 0.5 + (r() - 0.5) * 0.12);
-  const expressive = clamp((g - 0.08) / 0.35 + (r() - 0.5) * 0.12);
+  // ranges tuned to indoor Vancouver winter photos (most are dark): the split sits at brightness 0.32 and leaf share 0.15
+  const eager = clamp((b - 0.12) / 0.4 + (r() - 0.5) * 0.12);
+  const expressive = clamp((g - 0.03) / 0.24 + (r() - 0.5) * 0.12);
   const id = eager >= 0.5 ? (expressive >= 0.5 ? 'drama' : 'steady') : (expressive >= 0.5 ? 'dreamer' : 'stoic');
   return { id, name: ARCHETYPES[id].name, eager: Math.round(eager * 100) / 100, expressive: Math.round(expressive * 100) / 100, from: 'photo' };
 }
@@ -147,11 +148,15 @@ export function lightResponse(b) { return b < 0.3 ? 'light_dim' : b > 0.85 ? 'li
 export function brightnessOf(ctx, w, h) { return analyzePhoto(ctx, w, h).brightness; }
 // brightness 0..1 and green = share of pixels that look like leaves
 export function analyzePhoto(ctx, w, h) {
-  const d = ctx.getImageData(0, 0, w, h).data; let s = 0, n = 0, gr = 0;
+  const d = ctx.getImageData(0, 0, w, h).data; let s = 0, n = 0, R = 0, G = 0, B = 0;
+  for (let i = 0; i < d.length; i += 16) { const r = d[i], g = d[i + 1], b = d[i + 2]; s += 0.2126 * r + 0.7152 * g + 0.0722 * b; R += r; G += g; B += b; n++; }
+  // gray-world white balance: warm night bulbs and dim basements turn leaves yellow-brown in the raw photo,
+  // so leaf pixels are counted after scaling each channel to the same average
+  const m = (R + G + B) / 3 / n || 1, kr = m / (R / n || 1), kg = m / (G / n || 1), kb = m / (B / n || 1);
+  let gr = 0;
   for (let i = 0; i < d.length; i += 16) {
-    const r = d[i], g = d[i + 1], b = d[i + 2];
-    s += 0.2126 * r + 0.7152 * g + 0.0722 * b; n++;
-    if (g > r + 12 && g > b + 8) gr++;
+    const r = d[i] * kr, g = d[i + 1] * kg, b = d[i + 2] * kb;
+    if (r + g + b > 30 && g > r * 1.08 && g > b * 1.04) gr++;
   }
   return { brightness: Math.round((s / n / 255) * 100) / 100, green: Math.round((gr / n) * 100) / 100 };
 }

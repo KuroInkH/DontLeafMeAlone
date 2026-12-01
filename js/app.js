@@ -135,7 +135,7 @@ function screenSchedule(editing) {
 function screenPlace() {
   const t = T();
   return `<div class="screen"><h1>${t.placeTitle}</h1><p class="muted">${t.placeHint}</p>
-  ${draft.photo ? `<img class="preview" src="${draft.photo.dataUrl}" alt="">` : ''}
+  ${draft.photo ? `<img class="preview" src="${draft.photo.dataUrl}" alt="">${draft.photo.green < 0.06 ? `<p class="warn">${t.placeLow}</p>` : ''}` : ''}
   <label class="btn ${draft.photo ? 'ghost' : 'primary'} block">${ICON.light}<span>${draft.photo ? t.retake : t.takePhoto}</span><input class="sr" type="file" accept="image/*" capture="environment" id="placeFile"></label>
   ${draft.photo ? `<button class="btn primary block" id="placeGo">${t.continue}</button>` : ''}</div>`;
 }
