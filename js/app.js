@@ -1,6 +1,6 @@
 import { init, mode, connectionError } from './store.js';
 import { SEED_MINUTES } from './config.js';
-import { moodSVG, seedSVG, radarSVG, hatchSVG, reactionSVG, REACTION_MS } from './lulu.js';
+import { moodSVG, seedSVG, radarSVG, hatchSVG, reactionSVG, REACTION_MS, BG } from './lulu.js';
 import { decide, defaultPersonality, personalityFromCalibration, careRecord, lightResponse, analyzePhoto, period as periodOf, useDemoTiming, nextFreeTime } from './engine.js';
 import { UI, ACTIVITY, MOODNAME, ARCH_DESC, ARCH_NAME, LINES, NUDGES, fmt, line } from './text.js';
 import { topicFor, subscribeLink, push, tellWizard } from './notify.js';
@@ -73,6 +73,7 @@ function render(force) {
   const banner = connectionError ? `<div class="warn" style="border-radius:0;text-align:center">⚠ ${lang() === 'es' ? 'Sin conexión: tus datos no se están guardando. Avísale a la investigadora.' : 'Not connected: your data is not being saved. Please tell the researcher.'}</div>`
     : mode === 'demo' ? `<div class="demo">${T().demo} <a href="wizard.html">Wizard panel →</a></div>` : '';
   const html = { lang: screenLang, consent: screenConsent, notif: screenNotif, pre: screenPre, schedule: () => screenSchedule(), place: screenPlace, seed: screenSeed, hatch: screenHatch, final: screenFinal, profile: screenProfile, home: screenHome, 'schedule-edit': () => screenSchedule(true) }[id]();
+  $app.classList.toggle('fit', id === 'home');
   $app.innerHTML = banner + html;
   bind();
 }
@@ -189,7 +190,8 @@ function ago(iso) {
 // care button state: 'done' (marked) from the moment it is pressed until its cooldown ends; 'wait' if pressed again too soon
 const pressedAt = {};   // marks the button the instant it is pressed, before the save comes back
 const justPressed = type => !!pressedAt[type] && (Date.now() - pressedAt[type]) < cooldownMs(type) && !askedSince(type, new Date(pressedAt[type]).toISOString());
-function cls(type) { if (!inCooldown(type) && !justPressed(type)) { warned.delete(type); return ''; } return warned.has(type) ? 'wait' : 'done'; }
+// 1st press: done (green) · 2nd too soon: wait (orange) · 3rd or more: stop (red)
+function cls(type) { if (!inCooldown(type) && !justPressed(type)) { warned.delete(type); return ''; } const n = warned.get(type) || 0; return n >= 2 ? 'stop' : n === 1 ? 'wait' : 'done'; }
 let doneTimer = null;
 function refreshWhenCooldownEnds() {
   const left = ['water', 'mist', 'wipe', 'light'].map(type => { const prev = ((P && P.pending) || []).filter(c => c.type === type).map(c => c.at).sort().pop(); return prev ? new Date(prev).getTime() + cooldownMs(type) - now().getTime() : -1; }).filter(ms => ms > 0);
@@ -205,18 +207,18 @@ function screenHome() {
   const lastWaterRaw = (P.pending || []).filter(c => c.type === 'water').map(c => c.at).sort().pop();
   const dream = lastWaterRaw && (now() - new Date(lastWaterRaw)) < 6 * 3600e3 && (P.state?.leaves || 'up') === 'down';
   const final = P.finalRequested && !P.post ? `<div style="padding:10px 14px 0"><div class="warn" style="display:flex;gap:10px;align-items:center;justify-content:space-between"><span>${t.finalBanner}</span><button class="btn primary" data-tab="final">${t.finalBtn}</button></div></div>` : (P.post ? `<div style="padding:10px 14px 0"><div class="card small">${t.thanks}</div></div>` : '');
-  const sig = P.signal && P.signal.id !== P.signalSeen ? `<div style="padding:10px 14px 0"><div class="signal" role="status"><b>${fmt(t.signalTitle, { name })}</b><span>${esc(P.signal.text)}</span><button class="btn primary" id="signalOk">${t.signalOk}</button></div></div>` : '';
-  return `${final}${sig}<div class="top"><div style="display:flex;gap:10px;align-items:center"><span class="name">${name}</span><span class="pill">${ARCH_NAME[lang()][pers.id]}</span></div></div>
+  const sig = P.signal && P.signal.id !== P.signalSeen ? `<div class="signal" role="status"><b>${fmt(t.signalTitle, { name })}</b><span>${esc(P.signal.text)}</span><button class="btn primary" id="signalOk">${t.signalOk}</button></div>` : '';
+  return `${final}<div class="top"><div style="display:flex;gap:10px;align-items:center"><span class="name">${name}</span><span class="pill">${ARCH_NAME[lang()][pers.id]}</span></div></div>
   <p class="evidence">${fmt(t.evidence, { soil: t.soil[D.soil], light: t.lightW[lightCat], leaves: t.leavesW[D.leaves], photo: ago(P.lastPhotoAt) })}</p>
   ${(() => { const live = reaction && Date.now() < reaction.until;
     const svg = live ? reactionSVG(reaction.kind, reaction.mood, per, { tall: true }) : moodSVG(D.mood, per, pers, { dream, tall: true, label: MOODNAME[lang()][D.mood] }); const key = live ? 'reaction' : D.mood + per;
     const old = !live && shownMood && shownMood !== key && shownMood !== 'reaction' ? shownSVG : null; shownMood = key; shownSVG = svg;
-    return `<div class="scene" id="pet" role="button" tabindex="0" aria-label="${fmt(t.tapHint, { name })}"><div class="${old ? 'mood-in' : ''}">${svg}</div>${old ? `<div class="mood-out" aria-hidden="true">${old}</div>` : ''}`; })()}
-  ${bubble ? `<div class="bubble"><span>${esc(bubble)}</span></div>` : ''}
+    return `<div class="scene" id="pet" role="button" tabindex="0" style="background:${BG[per] || BG.day}" aria-label="${fmt(t.tapHint, { name })}"><div class="${old ? 'mood-in' : ''}">${svg}</div>${old ? `<div class="mood-out" aria-hidden="true">${old}</div>` : ''}`; })()}
+  ${sig || bubble ? `<div class="overlay-top">${sig}${bubble ? `<div class="bubble"><span>${esc(bubble)}</span></div>` : ''}</div>` : ''}
   ${warnMsg ? `<p class="scene-warn" role="alert"><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 L22 20 H2 Z" fill="#8A3B12"></path><path d="M12 9 v5 M12 17 v.5" stroke="#fff" stroke-width="2.2" stroke-linecap="round"></path></svg><span>${esc(warnMsg)}</span></p>` : ''}</div>
   <div class="status"><b>${MOODNAME[lang()][D.mood]}</b><span class="muted small">${ACTIVITY[lang()][D.mood]} · ${fmt(t.tapHint, { name })}</span></div>
   <h2 style="padding:0 20px;font-size:15px">${fmt(t.careTitle, { name })}</h2>
-  <div class="care">
+  <div class="care care4">
     <button class="btn ${cls('water')}" data-care="water">${ICON.water}<span>${t.careWater}</span></button>
     <button class="btn ${cls('mist')}" data-care="mist">${ICON.mist}<span>${t.careMist}</span></button>
     <button class="btn ${cls('wipe')}" data-care="wipe">${ICON.wipe}<span>${t.careWipe}</span></button>
@@ -236,7 +238,7 @@ const TOO_SOON_H = { water: 7 * 24, mist: 24, wipe: 14 * 24, light: 24 };
 const ASKS_FOR = { water: 'water', sippy: 'water', mist: 'mist', wipe: 'wipe', photo: 'light', retake: 'light', light: 'light', shade: 'light' };
 let DEMO_FAST = false;                                             // demo: every cooldown is 30 s
 const cooldownMs = type => DEMO_FAST ? 30000 : TOO_SOON_H[type] * 3600e3;
-let warnMsg = null, warnTimer = null; const warned = new Set();
+let warnMsg = null, warnTimer = null; const warned = new Map();
 const askedSince = (type, t) => { const sg = P && P.signal; return !!(sg && sg.at && ASKS_FOR[sg.type] === type && new Date(sg.at) > new Date(t)); };
 const inCooldown = type => { const prev = ((P && P.pending) || []).filter(c => c.type === type).map(c => c.at).sort().pop(); return !!prev && (now() - new Date(prev)) < cooldownMs(type) && !askedSince(type, prev); };
 async function care(type, extra = {}) {
@@ -248,7 +250,7 @@ async function care(type, extra = {}) {
   if (type === 'light' && key === 'light') key = lightResponse(extra.brightness);
   if (repeat) {
     key = 'again';
-    warned.add(type);
+    warned.set(type, (warned.get(type) || 0) + 1);
     warnMsg = fmt(T().tooSoon[type], { name: P.petName || 'Lulu' }); clearTimeout(warnTimer);
     warnTimer = setTimeout(() => { warnMsg = null; render(); }, 7000);
   }

@@ -151,7 +151,7 @@ export function moodSVG(mood, period = 'day', personality = null, opts = {}) {
   }
   const extra = (opts.dream && mood !== 'recovering' ? (mood === 'grumpy' ? `<g transform="translate(220,0) scale(-1,1)">${DREAM}</g>` : DREAM) : '') + (opts.extra || '');
   const top = opts.tall ? 70 : 0; // tall: extra sky above the plant for the speech bubble
-  return `<svg viewBox="0 ${-top} 220 ${225 + top}" class="lulu-svg" role="img" aria-label="${opts.label || mood}" xmlns="http://www.w3.org/2000/svg">` +
+  return `<svg viewBox="0 ${-top} 220 ${225 + top}" preserveAspectRatio="xMidYMax meet" class="lulu-svg" role="img" aria-label="${opts.label || mood}" xmlns="http://www.w3.org/2000/svg">` +
     `<rect y="${-top}" width="220" height="${225 + top}" fill="${bg}"></rect>${opts.noDecor ? '' : decor(period, opts.tall ? SKY_DY : 0)}${under}${MOUND}${body}${over}${extra}</svg>`;
 }
 
@@ -278,6 +278,6 @@ export function reactionSVG(kind, mood, period = 'day', opts = {}) {
   const top = opts.tall ? 70 : 0, bg = BG[period] || BG.day;
   const plantG = kind === 'refuse' ? refusePlant(rots, colors, sp, o) : (kind === 'accept' || kind === 'nod') ? acceptPlant(rots, colors, sp, o) : staticPlant(rots, colors, sp, o);
   const fx = kind === 'accept' ? heart(92, 112, 0.2) + heart(126, 104, 0.5, 0.8) + heart(110, 90, 0.8, 0.65) : kind === 'dim' ? bulb() : kind === 'bright' ? sunny(opts.tall ? SKY_DY : 0) : '';
-  return `<svg viewBox="0 ${-top} 220 ${225 + top}" class="lulu-svg" role="img" aria-label="${kind}" xmlns="http://www.w3.org/2000/svg">` +
+  return `<svg viewBox="0 ${-top} 220 ${225 + top}" preserveAspectRatio="xMidYMax meet" class="lulu-svg" role="img" aria-label="${kind}" xmlns="http://www.w3.org/2000/svg">` +
     `<rect y="${-top}" width="220" height="${225 + top}" fill="${bg}"></rect>${decor(period, opts.tall ? SKY_DY : 0)}${mood === 'soggy' ? PUDDLE : ''}${MOUND}${plantG}${kind === 'dim' ? darken(top) : ''}${fx}</svg>`;
 }
