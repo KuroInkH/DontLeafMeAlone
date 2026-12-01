@@ -103,3 +103,33 @@ ul.guide { margin: 0; padding-left: 18px; display: flex; flex-direction: column;
 .signal .btn { align-self: flex-end; min-height: 38px; }
 .steps { padding-left: 20px; display: flex; flex-direction: column; gap: 12px; }
 .topic code { display: inline-block; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 6px 0; font-size: 15px; user-select: all; }
+
+/* home fits one screen: plant, messages and care buttons visible without scrolling */
+.wrap.fit { height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; }
+.wrap.fit .top { padding: 10px 18px 2px; }
+.wrap.fit .top .name { font-size: 21px; }
+.wrap.fit .evidence { padding: 0 18px 6px; font-size: 12px; }
+.wrap.fit .scene { flex: 1 1 0; min-height: 170px; }
+.wrap.fit .scene > div:not(.overlay-top):not(.scene-warn) { height: 100%; }
+.wrap.fit .scene .lulu-svg { height: 100%; }
+.wrap.fit .status { padding: 8px 18px 2px; }
+.wrap.fit .status b { font-size: 16px; }
+.wrap.fit h2 { font-size: 14px !important; margin: 4px 0 0; }
+.wrap.fit .note { padding: 0 18px 8px; font-size: 11px; line-height: 1.35; }
+.wrap.fit .tabs button { min-height: 52px; }
+.overlay-top { position: absolute; top: 10px; left: 10px; right: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px; z-index: 2; }
+.overlay-top .signal { width: 100%; box-shadow: 0 4px 14px rgba(31,42,36,0.16); animation: pop2 .35s ease; }
+.overlay-top .bubble { position: static; max-width: 88%; transform: rotate(-1.5deg); animation: pop3 .35s cubic-bezier(.3,1.6,.5,1); }
+@keyframes pop3 { from { transform: scale(0.5) rotate(-6deg); opacity: 0; } to { transform: rotate(-1.5deg); opacity: 1; } }
+.care.care4 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; padding: 6px 12px 8px; }
+.care.care4 .btn { flex-direction: column; gap: 4px; min-height: 66px; padding: 6px 4px; font-size: 12.5px; line-height: 1.15; text-align: center; position: relative; }
+.care.care4 .btn.done::after, .care.care4 .btn.wait::after, .care.care4 .btn.stop::after { position: absolute; top: 4px; right: 7px; margin: 0; font-size: 13px; }
+/* pressed a third time too soon */
+.care .btn.stop { background: #F9D6D2; border-color: #E0453A; color: #8E1F17; }
+.care .btn.stop svg { color: #C7362B; }
+.care .btn.stop::after { content: '!'; margin-left: auto; font-weight: 900; }
+/* compact message inside the scene: text left, OK right */
+.overlay-top .signal { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 10px; padding: 8px 10px 8px 12px; font-size: 14px; line-height: 1.3; }
+.overlay-top .signal b { grid-column: 1; font-size: 12px; }
+.overlay-top .signal span { grid-column: 1; }
+.overlay-top .signal .btn { grid-column: 2; grid-row: 1 / span 2; align-self: center; min-height: 36px; padding: 0 14px; }
