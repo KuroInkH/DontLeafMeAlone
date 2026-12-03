@@ -1,7 +1,7 @@
 import { init, mode, connectionError } from './store.js';
 import { SEED_MINUTES } from './config.js';
 import { moodSVG, seedSVG, radarSVG, hatchSVG, reactionSVG, REACTION_MS, BG } from './lulu.js';
-import { decide, defaultPersonality, personalityFromCalibration, careRecord, lightResponse, analyzePhoto, period as periodOf, useDemoTiming, nextFreeTime } from './engine.js';
+import { decide, defaultPersonality, personalityFromCalibration, careRecord, lightResponse, analyzePhoto, period as periodOf, useDemoTiming, nextFreeTime, sensorReading, sensorFresh, lightBucket, WATER_JUMP } from './engine.js';
 import { UI, ACTIVITY, MOODNAME, ARCH_DESC, ARCH_NAME, LINES, NUDGES, fmt, line } from './text.js';
 import { topicFor, subscribeLink, push, tellWizard } from './notify.js';
 
@@ -35,11 +35,72 @@ const ICON = {
     const demo = mode === 'demo' ? `<div class="card"><b>Demo</b><p class="small">Try the app as a participant, and open the wizard panel in another tab.</p><div class="row"><a class="btn primary" href="#P1-fast">Try as P1</a><a class="btn soft" href="#P2-fast">Try as P2</a><a class="btn ghost" href="wizard.html">Wizard panel</a></div><p class="muted small">"-fast" makes the seed last 1 minute instead of 2 hours.</p></div>` : '';
     $app.innerHTML = `<div class="screen"><h1>Don't Leaf Me Alone</h1><p class="warn">${UI.en.missingCode}<br>${UI.es.missingCode}</p>${demo}</div>`; return;
   }
-  S.watchParticipant(CODE, p => { P = p; render(); });
+  S.watchParticipant(CODE, p => { P = p; if (P) P.sensor = SENSOR; followSensor(); render(); });
   setInterval(() => { if (P && P.placePhotoAt && !document.querySelector('input:focus, textarea:focus')) render(); }, 30000);
   S.addEvent(CODE, 'open');
   touchSeen();
 })();
+
+// ---------------------------------------------------------------- real sensor (v2)
+// The wizard links a participant to an ESP32 (sensors/<sensorId>). Soil and light then come from the sensor
+// (engine.effectiveState); here the app reacts to *changes*: a touch, a sudden rise in soil moisture (watering),
+// and the light crossing the too-dark / too-bright thresholds.
+let SENSOR = null, sensorSub = null, sensorFor = null, lastTouchFx = 0, lightNow = null, lightCand = null, lightTimer = null;
+function followSensor() {
+  const sid = P && P.sensorId || null;
+  if (sid === sensorFor) return;
+  if (sensorSub) sensorSub(); sensorSub = null; sensorFor = sid; SENSOR = null; lightNow = null; if (P) P.sensor = null;
+  if (sid) sensorSub = S.watchSensor(sid, sn => onSensor(sn));
+}
+function onSensor(sn) {
+  const prev = SENSOR;
+  SENSOR = sn ? { ...sn, _seenAt: now().toISOString() } : null;
+  if (P) P.sensor = SENSOR;
+  if (!P || !P.hatched || !SENSOR || !sensorFresh(SENSOR, now())) { render(); return; }
+  const cal = P.sensorCal || {};
+  const r = sensorReading(SENSOR, cal);
+  // 1) touch: the count went up (or a new touch started)
+  if (prev && ((SENSOR.touches ?? 0) > (prev.touches ?? 0) || (SENSOR.touching && !prev.touching))) touchReaction();
+  // 2) watering: soil moisture jumped up since the previous reading
+  const rp = prev ? sensorReading(prev, cal) : null;
+  if (rp && r.moist != null && rp.moist != null && r.moist - rp.moist >= WATER_JUMP) sensedWater(prev, r.moist - rp.moist);
+  // 3) light: react when it crosses a threshold and stays there 20 s (a hand passing over doesn't count); daytime only
+  const day = periodOf(now(), P.schedule) === 'day';
+  const b = day ? lightBucket(r.light) : null;
+  if (lightNow === null) lightNow = b;
+  else if (b !== lightNow && b !== lightCand) {
+    lightCand = b; clearTimeout(lightTimer);
+    lightTimer = setTimeout(() => { const was = lightNow; lightNow = lightCand; lightCand = null; if (lightNow && was) lightReaction(lightNow, r.light); }, DEMO_FAST ? 3000 : 20000);
+  } else if (b === lightNow) { lightCand = null; clearTimeout(lightTimer); }
+  render();
+}
+function react(kind, text, mood) {
+  if (kind) { reaction = { kind, mood, until: Date.now() + REACTION_MS }; setTimeout(() => render(true), REACTION_MS + 50); }
+  bubble = text; clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { bubble = null; render(); }, 5000); render(true);
+}
+function touchReaction() {
+  if (Date.now() - lastTouchFx < 6000 || screenId() !== 'home') return;
+  lastTouchFx = Date.now();
+  const D = decide(P, now()), arch = D.personality.id;
+  const night = D.mood === 'asleep' || D.mood === 'sleepy', cross = D.mood === 'grumpy' || D.mood === 'soggy';
+  const key = night ? 'touch_sleepy' : cross ? 'touch_grumpy' : 'touch';
+  react(night ? 'nod' : cross ? 'refuse' : 'touch', line(lang(), arch, key, D.lineSeed + tapCount++), D.mood);
+  S.addEvent(CODE, 'sensor_touch', { response: key, mood: D.mood, touches: SENSOR.touches ?? null });
+}
+function sensedWater(prevReading, jump) {
+  const recent = (P.pending || []).filter(c => c.type === 'water' && (now() - new Date(c.at)) < 30 * 60000);
+  if (recent.length) return;  // they already told the plant (button) — don't count it twice
+  const before = { ...P, sensor: prevReading };  // the plant answers from what it felt *before* the water arrived
+  care('water', { source: 'sensor', D: decide(before, now()), jump: Math.round(jump * 100) / 100 });
+}
+function lightReaction(bucket, v) {
+  if (screenId() !== 'home') return;
+  const D = decide(P, now()), arch = D.personality.id;
+  const key = bucket === 'dim' ? 'light_dim' : bucket === 'bright' ? 'light_bright' : 'light_ok';
+  react(bucket === 'dim' ? 'dim' : bucket === 'bright' ? 'bright' : 'accept', line(lang(), arch, key, D.lineSeed + tapCount++), D.mood);
+  S.addEvent(CODE, 'sensor_light', { response: key, light: v, mood: D.mood });
+}
+
 let lastSeenWrite = 0;
 function touchSeen() { if (Date.now() - lastSeenWrite > 60000) { lastSeenWrite = Date.now(); if (P) S.saveParticipant(CODE, { lastSeen: now().toISOString() }); } }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { S.addEvent(CODE, 'open'); touchSeen(); render(); } });
@@ -242,11 +303,18 @@ let warnMsg = null, warnTimer = null; const warned = new Map();
 const askedSince = (type, t) => { const sg = P && P.signal; return !!(sg && sg.at && ASKS_FOR[sg.type] === type && new Date(sg.at) > new Date(t)); };
 const inCooldown = type => { const prev = ((P && P.pending) || []).filter(c => c.type === type).map(c => c.at).sort().pop(); return !!prev && (now() - new Date(prev)) < cooldownMs(type) && !askedSince(type, prev); };
 async function care(type, extra = {}) {
-  const D = decide(P, now()), arch = D.personality.id;
+  const D = extra.D || decide(P, now()), arch = D.personality.id, sensed = extra.source === 'sensor';
+  // pressing "I watered" right after the sensor already felt it: a thank-you, not a repeat
+  const lastSensed = (P.pending || []).filter(c => c.type === type && c.source === 'sensor').map(c => c.at).sort().pop();
+  if (!sensed && lastSensed && (now() - new Date(lastSensed)) < 30 * 60000) {
+    react('accept', T().sensedConfirm, D.mood);
+    S.addEvent(CODE, 'care_confirm', { action: type, after: 'sensor' }); return;
+  }
   const prev = (P.pending || []).filter(c => c.type === type).map(c => c.at).sort().pop();
   const repeat = inCooldown(type);
   if (!repeat) pressedAt[type] = Date.now();
   let key = D.prepared[type];
+  if (sensed && key === 'water_accept') key = 'water_sensed';
   if (type === 'light' && key === 'light') key = lightResponse(extra.brightness);
   if (repeat) {
     key = 'again';
@@ -257,15 +325,15 @@ async function care(type, extra = {}) {
   const text = line(lang(), arch, key, D.lineSeed + tapCount++);
   const warm = arch === 'drama' || arch === 'dreamer';            // expressive personalities show more
   const kind = /refuse|again/.test(key) ? 'refuse' : key === 'water_noneed' ? (warm ? 'accept' : 'nod')
-    : /accept|light_ok/.test(key) ? 'accept' : key === 'light_dim' ? 'dim' : key === 'light_bright' ? 'bright' : null;
+    : /accept|light_ok|water_sensed/.test(key) ? 'accept' : key === 'light_dim' ? 'dim' : key === 'light_bright' ? 'bright' : null;
   if (kind) { reaction = { kind, mood: D.mood, until: Date.now() + REACTION_MS }; setTimeout(() => render(true), REACTION_MS + 50); }
   bubble = text; clearTimeout(bubbleTimer); bubbleTimer = setTimeout(() => { bubble = null; render(); }, 5000); render(true);
-  const rec = careRecord(type, now(), extra.brightness != null ? { brightness: extra.brightness } : {});
+  const rec = careRecord(type, now(), { ...(extra.brightness != null ? { brightness: extra.brightness } : {}), ...(sensed ? { source: 'sensor' } : {}) });
   const patch = { pending: [...(P.pending || []), rec].slice(-40), lastCareAt: rec.at };
   if (type === 'light') patch.lastPhotoAt = rec.at;
   await save(patch);
-  tell(`${CARE_ES[type]}${repeat ? ' (otra vez, muy pronto)' : ''} · ánimo ${D.mood} · respuesta ${key}${type === 'water' && D.soil === 'wet' ? ' · ⚠️ tierra mojada' : ''}${extra.brightness != null ? ' · brillo ' + Math.round(extra.brightness * 100) + '%' : ''}`);
-  await S.addEvent(CODE, 'care', { action: type, response: key, mood: D.mood, soil: D.soil, repeat: !!repeat, overwater: type === 'water' && (D.soil === 'wet' || !!repeat), brightness: extra.brightness ?? null });
+  tell(`${sensed ? '📡 sensor: ' : ''}${CARE_ES[type]}${repeat ? ' (otra vez, muy pronto)' : ''} · ánimo ${D.mood} · respuesta ${key}${type === 'water' && D.soil === 'wet' ? ' · ⚠️ tierra mojada' : ''}${extra.brightness != null ? ' · brillo ' + Math.round(extra.brightness * 100) + '%' : ''}`);
+  await S.addEvent(CODE, 'care', { action: type, response: key, mood: D.mood, soil: D.soil, repeat: !!repeat, overwater: type === 'water' && (D.soil === 'wet' || !!repeat), brightness: extra.brightness ?? null, source: sensed ? 'sensor' : 'button', jump: extra.jump ?? null });
 }
 
 // ---------------------------------------------------------------- photos

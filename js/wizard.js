@@ -1,11 +1,13 @@
 import { init, mode, connectionError } from './store.js';
 import { moodSVG } from './lulu.js';
-import { decide, setSoil, defaultPersonality, personalityFromCalibration, ARCHETYPES, moistureNow } from './engine.js';
+import { decide, setSoil, defaultPersonality, personalityFromCalibration, ARCHETYPES, moistureNow, sensorReading, sensorFresh, sensorTime, lightBucket, SENSOR_CAL } from './engine.js';
 import { NUDGES, MOODNAME } from './text.js';
 import { wizardTopic, subscribeLink, tellWizard, push, topicFor } from './notify.js';
 
 const $ = document.getElementById('wz');
-let S, people = [], events = [], photos = [], newCodeDraft = '';
+let S, people = [], events = [], photos = [], sensors = [], newCodeDraft = '';
+const sensorOpen = new Set();   // keeps "Calibrate / simulate" open across re-renders
+const sensorOf = p => p.sensorId ? sensors.find(x => x.id === p.sensorId) || null : null;
 const askPhoto = new Set(), customDraft = {};
 let flash = {};   // code -> short confirmation shown on the card
 // Desktop notifications while this panel is open (in addition to ntfy on the phone)
@@ -27,6 +29,7 @@ const linkFor = code => `${base}index.html#${encodeURIComponent(code)}`;
 (async function boot() {
   S = await init();
   S.watchParticipants(p => { people = p.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true })); render(); });
+  S.watchSensors(list => { const t = now().toISOString(); sensors = list.map(x => ({ ...x, _seenAt: (sensors.find(o => o.id === x.id && o.soil === x.soil && o.light === x.light && o.touches === x.touches) || {})._seenAt || t })); render(); });
   S.watchEvents(e => {
     events = e;
     if (evBooted) e.filter(x => !seenEv.has(x.id) && NOTIFY_TYPES.has(x.type)).forEach(desktopNotify);
@@ -100,8 +103,27 @@ function describe(e) {
   return e.type.replace(/_/g, ' ');
 }
 
+// ---- v2: real sensor. Link a participant to an ESP32 document (sensors/<id>), see live readings, calibrate.
+function sensorBlock(p, D) {
+  const sn = sensorOf(p), cal = { ...SENSOR_CAL, ...(p.sensorCal || {}) }, code = esc(p.code);
+  const ids = [...new Set(sensors.map(x => x.id).concat(p.sensorId ? [p.sensorId] : [], [p.code]))].sort();
+  const pick = `<select data-sensorpick="${code}" style="min-height:30px"><option value="">none (Wizard of Oz)</option>${ids.map(id => `<option value="${esc(id)}" ${id === p.sensorId ? 'selected' : ''}>${esc(id)}</option>`).join('')}</select>`;
+  if (!p.sensorId) return `<div class="seg"><span>Sensor</span>${pick}</div>`;
+  const fresh = sn && sensorFresh(sn, now()), r = sensorReading(sn, p.sensorCal), t = sn && (sensorTime(sn) || new Date(sn._seenAt));
+  const pct = v => v == null ? '—' : Math.round(v * 100) + '%';
+  const live = sn ? `Soil <b>${sn.soil ?? '—'}</b> → ${pct(r.moist)} (${D.soil}) · Light <b>${sn.light ?? '—'}</b> → ${pct(r.light)} (${lightBucket(r.light) || '—'}) · Touches <b>${sn.touches ?? 0}</b>${sn.touching ? ' ✋' : ''} · ${t ? ago(t.toISOString()) : '—'}` : 'no readings yet';
+  const cb = (k, label) => `<button class="mini ghost" data-sensorcal="${k}" data-code="${code}">${label}</button>`;
+  const sim = (k, label) => `<button class="mini ghost" data-sensorsim="${k}" data-code="${code}">${label}</button>`;
+  return `<div class="seg"><span>Sensor</span>${pick}<span class="small" style="width:auto;font-weight:600;color:${fresh ? '#2F7D4F' : '#B3261E'}">${fresh ? '● live: soil & light come from the sensor' : '● no fresh reading (10 min): using your buttons'}</span></div>
+    <p class="small" style="margin:0">${live}</p>
+    <details class="small" data-sensordet="${code}" ${sensorOpen.has(p.code) ? 'open' : ''}><summary>Calibrate / simulate</summary>
+      <div class="row" style="margin-top:6px">${cb('soilDry', 'Soil is DRY now')}${cb('soilWet', 'Soil just WATERED now')}${cb('lightDark', 'DARK now')}${cb('lightBright', 'BRIGHT now')}${cb('reset', 'Reset')}</div>
+      <p class="muted" style="margin:4px 0">dry ${cal.soilDry} · wet ${cal.soilWet} · dark ${cal.lightDark} · bright ${cal.lightBright}</p>
+      <div class="row">${sim('water', 'Sim: water')}${sim('dry', 'Sim: dry')}${sim('touch', 'Sim: touch')}${sim('dark', 'Sim: dark')}${sim('ok', 'Sim: light OK')}${sim('bright', 'Sim: bright')}</div>
+    </details>`;
+}
 function card(p) {
-  const predicted = p.personality || (p.calib ? personalityFromCalibration(p.calib, p.code) : null), D = decide({ ...p, personality: predicted || defaultPersonality(p.code) }, now()), pers = predicted || defaultPersonality(p.code), ev = events.filter(e => e.code === p.code);
+  const predicted = p.personality || (p.calib ? personalityFromCalibration(p.calib, p.code) : null), D = decide({ ...p, sensor: sensorOf(p), personality: predicted || defaultPersonality(p.code) }, now()), pers = predicted || defaultPersonality(p.code), ev = events.filter(e => e.code === p.code);
   const cnt = t => ev.filter(e => e.type === 'care' && e.action === t).length;
   const lastAct = ev.find(e => !['open', 'wizard_update', 'nudge_sent', 'final_requested'].includes(e.type));
   const opens = ev.filter(e => e.type === 'open').length, taps = ev.filter(e => e.type === 'tap').length;
@@ -113,7 +135,7 @@ function card(p) {
   if (D.soil === 'low') alerts.push('Soil getting dry: "Soon water" suggested');
   if (D.period === 'day' && D.light < 0.3) alerts.push('Low light: ask to move (before 15:00)');
   if (p.hatched && p.lastSeen && now() - new Date(p.lastSeen) > 12 * 3600e3) alerts.push('Not seen for 12 h+');
-  const s = p.state || {}, soilCat = D.soil, leaves = s.leaves || 'up', lightCat = (s.light ?? 0.5) < 0.3 ? 'low' : (s.light ?? 0.5) > 0.8 ? 'high' : 'ok';
+  const s = p.state || {}, soilCat = D.soil, leaves = s.leaves || 'up', lightCat = D.light < 0.3 ? 'low' : D.light > 0.8 ? 'high' : 'ok';
   const need = D.needs[0] || (D.mood === 'soggy' ? 'dry' : null);
   const suggest = D.soil === 'low' ? 'sippy' : need;
   const btn = (grp, v, label, on) => `<button data-code="${esc(p.code)}" data-${grp}="${v}" aria-pressed="${on}">${label}</button>`;
@@ -123,6 +145,7 @@ function card(p) {
     <div class="small"><b>${MOODNAME.en[D.mood]}</b> · ${D.period}<br>${esc(stage(p))}<br><span class="muted">last seen ${ago(p.lastSeen)}</span><br><span class="muted">last activity: ${lastAct ? esc(describe(lastAct)) + ' · ' + ago(lastAct.at) : '—'}</span></div></div>
     <div class="seg"><span>Persona</span><span style="width:auto;font-weight:600">${predicted ? `${pers.name} · eager ${pers.eager} · expressive ${pers.expressive}${p.hatched ? '' : p.personality?.from === 'wizard' ? ' (set by you)' : ' (preview)'}` : 'from the placement photo'}</span></div>
     ${p.hatched ? '' : `<div class="seg"><span>Change</span>${btn('persona', 'auto', 'Photo', p.personality?.from !== 'wizard')}${Object.values(ARCHETYPES).map(a => btn('persona', a.id, a.name.split(' ')[0], p.personality?.from === 'wizard' && p.personality.id === a.id)).join('')}</div>`}
+    ${sensorBlock(p, D)}
     <div class="seg"><span>Soil</span>${btn('soil', 'dry', 'Dry', soilCat === 'dry')}${btn('soil', 'low', 'A bit dry', soilCat === 'low')}${btn('soil', 'ok', 'OK', soilCat === 'ok')}${btn('soil', 'wet', 'Soaked', (p.state || {}).soil === 'wet')}<span class="muted" style="width:auto;font-weight:600">est. ${Math.round(m * 100)}%</span></div>
     <div class="seg"><span>Leaves</span>${btn('leaves', 'down', 'Down', leaves === 'down')}${btn('leaves', 'up', 'Up', leaves === 'up')}</div>
     <div class="seg"><span>Light</span>${btn('light', '0.2', 'Low', lightCat === 'low')}${btn('light', '0.55', 'OK', lightCat === 'ok')}${btn('light', '0.9', 'Bright', lightCat === 'high')}</div>
@@ -151,6 +174,28 @@ function bind() {
     const mid = r => Math.round((r[0] + r[1]) / 2 * 100) / 100, a = ARCHETYPES[id];
     const personality = id === 'auto' ? null : { id, name: a.name, eager: mid(a.eager), expressive: mid(a.expressive), from: 'wizard' };
     S.saveParticipant(code, { personality }); S.addEvent(code, 'persona_override', { personality: id, photoPrediction: p.calib ? personalityFromCalibration(p.calib, code).id : null });
+  });
+  $.querySelectorAll('[data-sensordet]').forEach(d => d.ontoggle = () => { d.open ? sensorOpen.add(d.dataset.sensordet) : sensorOpen.delete(d.dataset.sensordet); });
+  $.querySelectorAll('[data-sensorpick]').forEach(sel => sel.onchange = () => {
+    const code = sel.dataset.sensorpick, sid = sel.value || null;
+    S.saveParticipant(code, { sensorId: sid }); S.addEvent(code, 'sensor_link', { sensorId: sid });
+  });
+  $.querySelectorAll('[data-sensorcal]').forEach(b => b.onclick = () => {
+    const p = people.find(x => x.code === b.dataset.code), sn = sensorOf(p), k = b.dataset.sensorcal;
+    if (k === 'reset') { S.saveParticipant(p.code, { sensorCal: null }); return; }
+    if (!sn) return;
+    const raw = k.startsWith('soil') ? sn.soil : sn.light;
+    S.saveParticipant(p.code, { sensorCal: { ...(p.sensorCal || {}), [k]: raw } }); S.addEvent(p.code, 'sensor_calibrate', { [k]: raw });
+  });
+  $.querySelectorAll('[data-sensorsim]').forEach(b => b.onclick = () => {
+    const p = people.find(x => x.code === b.dataset.code), sn = sensorOf(p) || {}, c = { ...SENSOR_CAL, ...(p.sensorCal || {}) }, k = b.dataset.sensorsim;
+    const patch = { at: now().toISOString(), simulated: true };
+    if (k === 'water') patch.soil = Math.round(c.soilWet + 100);
+    if (k === 'dry') patch.soil = Math.round(c.soilDry - 100);
+    if (k === 'touch') { patch.touches = (sn.touches || 0) + 1; patch.touching = false; }
+    const L = f => Math.round(c.lightDark + f * (c.lightBright - c.lightDark));
+    if (k === 'dark') patch.light = L(0.1); if (k === 'ok') patch.light = L(0.55); if (k === 'bright') patch.light = L(0.95);
+    S.setSensor(p.sensorId, patch);
   });
   $.querySelectorAll('[data-leaves]').forEach(b => b.onclick = () => upd(b.dataset.code, { leaves: b.dataset.leaves }));
   $.querySelectorAll('[data-light]').forEach(b => b.onclick = () => upd(b.dataset.code, { light: +b.dataset.light, lightAt: now().toISOString() }));

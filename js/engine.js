@@ -82,6 +82,25 @@ export function moistureNow(state, now) {
 }
 export function setSoil(state, cat, now) { return { ...state, moist: SOIL_VALUE[cat], moistAt: now.toISOString(), soilSetBy: 'wizard' }; }
 
+// ---------- real sensors (ESP32 → Firestore sensors/<id>)
+// Raw readings are 12-bit (0–4095). Soil: resistive probe, 4095 = dry air/soil, lower = wetter.
+// Light: photoresistor divider, higher = brighter. Calibrate per plant from the wizard (dry/wet, dark/bright buttons).
+export const SENSOR_CAL = { soilDry: 4095, soilWet: 1700, lightDark: 300, lightBright: 3600 };
+export const SENSOR_FRESH_MIN = 10;     // older readings are ignored (sensor unplugged / WiFi down)
+const clamp01 = x => Math.max(0, Math.min(1, x));
+// the ESP32's clock comes from NTP; if it never synced (year 1970) fall back to when the app received the reading
+export function sensorTime(sn) { const a = sn && sn.at; const t = a && a.toDate ? a.toDate() : a ? new Date(a) : null; return t && !isNaN(t) && t.getFullYear() >= 2025 ? t : null; }
+export function sensorFresh(sn, now = new Date()) { const t = sensorTime(sn) || (sn && sn._seenAt ? new Date(sn._seenAt) : null); return !!t && (now - t) < SENSOR_FRESH_MIN * 60000; }
+export function sensorReading(sn, cal = {}) {
+  const c = { ...SENSOR_CAL, ...cal };
+  const moist = sn && sn.soil != null ? clamp01((c.soilDry - sn.soil) / Math.max(1, c.soilDry - c.soilWet)) : null;
+  const light = sn && sn.light != null ? clamp01((sn.light - c.lightDark) / Math.max(1, c.lightBright - c.lightDark)) : null;
+  return { moist: moist == null ? null : Math.round(moist * 100) / 100, light: light == null ? null : Math.round(light * 100) / 100 };
+}
+// thresholds the plant reacts to
+export const LIGHT_DIM = 0.3, LIGHT_BRIGHT = 0.85, WATER_JUMP = 0.15;
+export function lightBucket(v) { return v == null ? null : v < LIGHT_DIM ? 'dim' : v > LIGHT_BRIGHT ? 'bright' : 'ok'; }
+
 // Apply care that is older than the delay: this is the state the plant "has processed".
 export function effectiveState(p, now) {
   const s = { ...(p.state || {}) };
@@ -94,6 +113,13 @@ export function effectiveState(p, now) {
     if (c.type === 'mist') s.lastMist = c.at;
     if (c.type === 'wipe') s.lastWipe = c.at;
     if (c.type === 'light' && c.brightness != null) { s.light = c.brightness; s.lightAt = c.at; }
+  }
+  // a live sensor replaces the wizard's soil and light (leaves stay manual)
+  if (p.sensor && p.sensorId && sensorFresh(p.sensor, now)) {
+    const r = sensorReading(p.sensor, p.sensorCal);
+    if (r.moist != null) { s.moist = r.moist; s.moistAt = now.toISOString(); }
+    if (r.light != null) { s.light = r.light; s.lightAt = now.toISOString(); }
+    s.sensed = true;
   }
   return s;
 }
@@ -113,7 +139,9 @@ export function decide(p, now = new Date()) {
   let mood, needs = [];
   // Critical soil states always show, even at night: the plant's need beats the time of day.
   // "Soaked" = the wizard judged the soil too wet after the last watering report.
-  const soaked = s.soil === 'wet' && (!s.lastWater || new Date(s.updatedAt || 0) >= new Date(s.lastWater));
+  const soaked = s.sensed
+    ? s.moist >= 0.95 && (!s.lastWater || (now - new Date(s.lastWater)) > 3 * 3600e3)   // still drenched hours after watering
+    : s.soil === 'wet' && (!s.lastWater || new Date(s.updatedAt || 0) >= new Date(s.lastWater));
   if (soaked) { mood = 'soggy'; needs = ['dry']; }
   else if (soil === 'dry') {
     needs = ['water'];
@@ -142,7 +170,7 @@ export function decide(p, now = new Date()) {
 
 // What the care action does to the stored data right away (response is instant; mood changes later)
 export function careRecord(type, now, extra = {}) { return { type, at: now.toISOString(), ...extra }; }
-export function lightResponse(b) { return b < 0.3 ? 'light_dim' : b > 0.85 ? 'light_bright' : 'light_ok'; }
+export function lightResponse(b) { return b < LIGHT_DIM ? 'light_dim' : b > LIGHT_BRIGHT ? 'light_bright' : 'light_ok'; }
 
 // Image brightness 0..1 from a canvas
 export function brightnessOf(ctx, w, h) { return analyzePhoto(ctx, w, h).brightness; }

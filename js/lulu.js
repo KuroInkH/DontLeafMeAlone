@@ -240,6 +240,18 @@ function acceptPlant(rots, colors, sp, o = {}) {
   const hop = `<animateTransform attributeName="transform" type="scale" values="1 1;1.03 0.94;0.98 1.06;1 1;1 1" keyTimes="0;0.06;0.14;0.22;1" dur="${RD}s" fill="freeze"></animateTransform>`;
   return `<g transform="translate(110,196)"><g>${hop}${leaves.slice(0, 4).join('')}${body(sp, o)}${leaves.slice(4).join('')}</g></g>`;
 }
+// touched (real touch sensor): a ticklish giggle — quick little wiggles, leaves spread a bit, sparkles pop around her
+function tickledPlant(rots, colors, sp, o = {}) {
+  const L = rots.map((r, i) => { const rw = Math.round(r * 1.12 * 10) / 10;
+    return `<g transform="rotate(${r})"><animateTransform attributeName="transform" type="rotate" values="${r};${rw};${r};${rw};${r};${r}" keyTimes="0;0.08;0.16;0.24;0.34;1" dur="${RD}s" fill="freeze"></animateTransform>${leafEl(i, colors[i], o, `transform="scale(${SC})"`)}</g>`; });
+  const giggle = `<animateTransform attributeName="transform" type="rotate" values="0;-4;4;-4;3;-3;2;-1;0;0" keyTimes="0;0.04;0.08;0.12;0.16;0.2;0.24;0.28;0.32;1" dur="${RD}s" fill="freeze"></animateTransform>`;
+  return `<g transform="translate(110,196)"><g>${giggle}${L.slice(0, 4).join('')}${body(sp, o)}${L.slice(4).join('')}</g></g>`;
+}
+function sparkle(x, y, delay, s = 1) {
+  return `<g opacity="0" transform="translate(${x},${y}) scale(${s})"><path d="M0,-9 C1,-2 2,-1 9,0 C2,1 1,2 0,9 C-1,2 -2,1 -9,0 C-2,-1 -1,-2 0,-9Z" fill="#F2C94C" stroke="#1F2A24" stroke-width="1.2"></path>` +
+    `<animate attributeName="opacity" values="0;1;1;0" keyTimes="0;0.15;0.6;1" dur="1.6s" begin="${delay}s" fill="freeze"></animate>` +
+    `<animateTransform attributeName="transform" type="scale" additive="sum" values="0.3;1.1;0.9" dur="1.6s" begin="${delay}s" fill="freeze"></animateTransform></g>`;
+}
 function staticPlant(rots, colors, sp, o = {}) {
   const leaves = rots.map((r, i) => leafEl(i, colors[i], o, `transform="rotate(${r}) scale(${SC})"`));
   return `<g transform="translate(110,196)">${leaves.slice(0, 4).join('')}${body(sp, o)}${leaves.slice(4).join('')}</g>`;
@@ -276,8 +288,8 @@ function darken(top) {
 export function reactionSVG(kind, mood, period = 'day', opts = {}) {
   const [rots, colors, sp, o = {}] = POSE[mood] || POSE.content;
   const top = opts.tall ? 70 : 0, bg = BG[period] || BG.day;
-  const plantG = kind === 'refuse' ? refusePlant(rots, colors, sp, o) : (kind === 'accept' || kind === 'nod') ? acceptPlant(rots, colors, sp, o) : staticPlant(rots, colors, sp, o);
-  const fx = kind === 'accept' ? heart(92, 112, 0.2) + heart(126, 104, 0.5, 0.8) + heart(110, 90, 0.8, 0.65) : kind === 'dim' ? bulb() : kind === 'bright' ? sunny(opts.tall ? SKY_DY : 0) : '';
+  const plantG = kind === 'refuse' ? refusePlant(rots, colors, sp, o) : (kind === 'accept' || kind === 'nod') ? acceptPlant(rots, colors, sp, o) : kind === 'touch' ? tickledPlant(rots, colors, sp, o) : staticPlant(rots, colors, sp, o);
+  const fx = kind === 'touch' ? sparkle(62, 120, 0.1, 0.9) + sparkle(160, 106, 0.4) + sparkle(84, 78, 0.8, 0.7) + sparkle(140, 150, 1.1, 0.75) : kind === 'accept' ? heart(92, 112, 0.2) + heart(126, 104, 0.5, 0.8) + heart(110, 90, 0.8, 0.65) : kind === 'dim' ? bulb() : kind === 'bright' ? sunny(opts.tall ? SKY_DY : 0) : '';
   return `<svg viewBox="0 ${-top} 220 ${225 + top}" preserveAspectRatio="xMidYMax meet" class="lulu-svg" role="img" aria-label="${kind}" xmlns="http://www.w3.org/2000/svg">` +
     `<rect y="${-top}" width="220" height="${225 + top}" fill="${bg}"></rect>${decor(period, opts.tall ? SKY_DY : 0)}${mood === 'soggy' ? PUDDLE : ''}${MOUND}${plantG}${kind === 'dim' ? darken(top) : ''}${fx}</svg>`;
 }

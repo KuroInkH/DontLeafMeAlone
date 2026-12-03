@@ -37,7 +37,7 @@ export const UI = {
     never: 'never', ago: '{t} ago', min: 'min', h: 'h', d: 'd',
     tapHint: 'Tap {name} to talk',
     careTitle: 'Tell {name} what you did',
-    careWater: 'I watered', careMist: 'I misted', careWipe: 'I wiped the leaves', careLight: 'I moved it · photo',
+    sensedConfirm: 'Yes! I already felt it 💧', careWater: 'I watered', careMist: 'I misted', careWipe: 'I wiped the leaves', careLight: 'I moved it · photo',
     careNote: 'The sensors are not very precise, so telling your plant (and sending photos) helps it understand you.',
     photoSend: 'Send photo', photoWhy: 'Take a photo of the plant in its new spot.',
     finalBanner: 'The study is ending. Please answer the last questions.', finalBtn: 'Answer',
@@ -91,7 +91,7 @@ export const UI = {
     never: 'nunca', ago: 'hace {t}', min: 'min', h: 'h', d: 'd',
     tapHint: 'Toca a {name} para hablar',
     careTitle: 'Cuéntale a {name} qué hiciste',
-    careWater: 'La regué', careMist: 'La rocié', careWipe: 'Le limpié las hojas', careLight: 'La moví · foto',
+    sensedConfirm: '¡Sí! Ya lo había sentido 💧', careWater: 'La regué', careMist: 'La rocié', careWipe: 'Le limpié las hojas', careLight: 'La moví · foto',
     careNote: 'Los sensores no son muy precisos, así que contarle a tu planta (y mandarle fotos) le ayuda a entenderte.',
     photoSend: 'Enviar foto', photoWhy: 'Tómale una foto a la planta en su nuevo lugar.',
     finalBanner: 'El estudio está terminando. Por favor contesta las últimas preguntas.', finalBtn: 'Contestar',
@@ -214,6 +214,21 @@ export const LINES = {
    ],
    "hatch": [
     "Hiii!"
+   ],
+   "touch": [
+    "Hee, that tickles!",
+    "Yes! More love, please!",
+    "You touched me! How exciting!"
+   ],
+   "touch_sleepy": [
+    "Mmh… who's there?… zzz"
+   ],
+   "touch_grumpy": [
+    "Don't touch me right now!",
+    "NOT now, I'm grumpy!"
+   ],
+   "water_sensed": [
+    "I felt the water! Thank you, thank you!"
    ]
   },
   "steady": {
@@ -300,6 +315,19 @@ export const LINES = {
    ],
    "hatch": [
     "Hello. Nice to meet you."
+   ],
+   "touch": [
+    "Hi. That feels nice.",
+    "Thanks for stopping by."
+   ],
+   "touch_sleepy": [
+    "Mm… let's talk tomorrow."
+   ],
+   "touch_grumpy": [
+    "Not right now, please."
+   ],
+   "water_sensed": [
+    "I felt the water. Thanks."
    ]
   },
   "dreamer": {
@@ -386,6 +414,19 @@ export const LINES = {
    ],
    "hatch": [
     "Oh… hello… was I dreaming?"
+   ],
+   "touch": [
+    "That touch felt like a little sunbeam…",
+    "Mmm… how lovely…"
+   ],
+   "touch_sleepy": [
+    "I was dreaming of you… zzz"
+   ],
+   "touch_grumpy": [
+    "Not in the mood today… give me a moment."
+   ],
+   "water_sensed": [
+    "I can feel the water reaching my roots…"
    ]
   },
   "stoic": {
@@ -472,6 +513,19 @@ export const LINES = {
    ],
    "hatch": [
     "Hello."
+   ],
+   "touch": [
+    "Contact: received.",
+    "Leaf: touched. Good."
+   ],
+   "touch_sleepy": [
+    "Mode: asleep."
+   ],
+   "touch_grumpy": [
+    "Contact: not now."
+   ],
+   "water_sensed": [
+    "Water: detected."
    ]
   }
  },
@@ -561,6 +615,21 @@ export const LINES = {
    ],
    "hatch": [
     "¡Holis!"
+   ],
+   "touch": [
+    "¡Ay, me haces cosquillas!",
+    "¡Eso! ¡Más cariño, por favor!",
+    "¡Me tocaste! ¡Qué emoción!"
+   ],
+   "touch_sleepy": [
+    "Mmh… ¿quién anda ahí?… zzz"
+   ],
+   "touch_grumpy": [
+    "¡No me toques ahorita!",
+    "¡Ahora NO, estoy de malas!"
+   ],
+   "water_sensed": [
+    "¡Sentí el agua! ¡Gracias, gracias!"
    ]
   },
   "steady": {
@@ -647,6 +716,19 @@ export const LINES = {
    ],
    "hatch": [
     "Hola. Mucho gusto."
+   ],
+   "touch": [
+    "Hola. Se siente bien.",
+    "Gracias por la visita."
+   ],
+   "touch_sleepy": [
+    "Mm… mañana platicamos."
+   ],
+   "touch_grumpy": [
+    "Ahorita no, por favor."
+   ],
+   "water_sensed": [
+    "Ya sentí el agua. Gracias."
    ]
   },
   "dreamer": {
@@ -733,6 +815,19 @@ export const LINES = {
    ],
    "hatch": [
     "Oh… hola… ¿estaba soñando?"
+   ],
+   "touch": [
+    "Ese toque se sintió como un rayito de sol…",
+    "Mmm… qué bonito…"
+   ],
+   "touch_sleepy": [
+    "Estaba soñando contigo… zzz"
+   ],
+   "touch_grumpy": [
+    "Hoy no tengo ganas… déjame un ratito."
+   ],
+   "water_sensed": [
+    "Siento el agua llegar a mis raíces…"
    ]
   },
   "stoic": {
@@ -819,10 +914,23 @@ export const LINES = {
    ],
    "hatch": [
     "Hola."
+   ],
+   "touch": [
+    "Contacto: recibido.",
+    "Hoja: tocada. Bien."
+   ],
+   "touch_sleepy": [
+    "Modo: dormida."
+   ],
+   "touch_grumpy": [
+    "Contacto: no ahora."
+   ],
+   "water_sensed": [
+    "Agua: detectada."
    ]
   }
  }
-};
+};;
 
 // Notifications the wizard can send: same trigger for everyone, tone by personality
 export const NUDGES = {

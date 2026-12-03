@@ -18,10 +18,11 @@ export async function init() {
 
 // ---------------- demo (localStorage)
 function demoImpl() {
-  const K = { p: 'lma:participants', e: 'lma:events', ph: 'lma:photos' };
-  const read = k => { try { return JSON.parse(localStorage.getItem(k)) ?? (k === K.p ? {} : []); } catch { return k === K.p ? {} : []; } };
+  const K = { p: 'lma:participants', e: 'lma:events', ph: 'lma:photos', s: 'lma:sensors' };
+  const obj = k => k === K.p || k === K.s;
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)) ?? (obj(k) ? {} : []); } catch { return obj(k) ? {} : []; } };
   const write = (k, v) => { localStorage.setItem(k, JSON.stringify(v)); emit(k); };
-  const subs = { [K.p]: new Set(), [K.e]: new Set(), [K.ph]: new Set() };
+  const subs = { [K.p]: new Set(), [K.e]: new Set(), [K.ph]: new Set(), [K.s]: new Set() };
   const emit = k => subs[k].forEach(f => f());
   window.addEventListener('storage', ev => { if (subs[ev.key]) emit(ev.key); });
   const on = (k, f) => { subs[k].add(f); f(); return () => subs[k].delete(f); };
@@ -38,6 +39,10 @@ function demoImpl() {
     async addPhoto(code, data) { const ph = read(K.ph); const pid = id(); ph.push({ id: pid, code, reviewed: false, ...data }); write(K.ph, ph.slice(-60)); return pid; },
     watchPhotos(cb) { return on(K.ph, () => cb(read(K.ph).slice().sort((a, b) => b.at.localeCompare(a.at)))); },
     async setPhoto(pid, patch) { const ph = read(K.ph).map(p => p.id === pid ? { ...p, ...patch } : p); write(K.ph, ph); },
+    // sensors/<id>: written by the ESP32 (soil, light, touch, touching, touches, at); in demo mode, by the wizard's simulator
+    watchSensor(sid, cb) { return on(K.s, () => cb(read(K.s)[sid] || null)); },
+    watchSensors(cb) { return on(K.s, () => cb(Object.entries(read(K.s)).map(([id, v]) => ({ id, ...v })))); },
+    async setSensor(sid, patch) { const all = read(K.s); all[sid] = { ...(all[sid] || {}), ...patch }; write(K.s, all); },
     async allData() { return { participants: Object.values(read(K.p)), events: read(K.e), photos: read(K.ph).map(({ dataUrl, ...r }) => r) }; }
   };
 }
@@ -63,6 +68,9 @@ async function firebaseImpl() {
     async addPhoto(code, data) { const r = await fs.addDoc(fs.collection(db, 'photos'), { code, reviewed: false, ...data }); return r.id; },
     watchPhotos(cb) { return fs.onSnapshot(fs.collection(db, 'photos'), s => cb(desc(list(s)))); },
     async setPhoto(pid, patch) { await fs.updateDoc(fs.doc(db, 'photos', pid), patch); },
+    watchSensor(sid, cb) { return fs.onSnapshot(fs.doc(db, 'sensors', sid), s => cb(s.exists() ? s.data() : null), e => { console.error('sensor', e); cb(null); }); },
+    watchSensors(cb) { return fs.onSnapshot(fs.collection(db, 'sensors'), s => cb(list(s)), e => { console.error('sensors', e); cb([]); }); },
+    async setSensor(sid, patch) { await fs.setDoc(fs.doc(db, 'sensors', sid), patch, { merge: true }); },
     async allData() {
       const [p, e, ph] = await Promise.all(['participants', 'events', 'photos'].map(c => fs.getDocs(fs.collection(db, c))));
       return { participants: list(p), events: list(e), photos: list(ph).map(({ dataUrl, ...r }) => r) };
